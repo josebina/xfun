@@ -1,0 +1,9 @@
+﻿文件编号,文件名,原站链接,云端状态,原因
+1,T00001_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+2,T00002_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00002_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+3,T00003_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00003_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+4,T00004_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00004_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+5,T00005_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00005_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+190,T00190_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00190_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+191,T00191_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf,已尝试，未取得文件,curl 代理 CONNECT 403，Chromium ERR_TUNNEL_CONNECTION_FAILED
+196,T00196_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00196_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截

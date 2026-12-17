@@ -1,37 +1,50 @@
-# 故宫博物院数字文献 2794 核验记录
+# 《清代宫史求实》故宫博物院扫描资料核验
 
-## 原站访问与完成范围
+## 交付文件
 
-云端通过 curl 请求 T00191_00.pdf 时，HTTPS 代理在 CONNECT 阶段返回 403。共享 Chromium 打开同一地址时显示 `ERR_TUNNEL_CONNECTION_FAILED`。脚本访问 `robots.txt` 也在代理处中断。这些结果无法判断故宫原站的状态或下载规则。已在 xfun 云环境草稿中申请仅放行 `www.dpm.org.cn`。
+| 文件 | 内容 |
+| --- | --- |
+| [qinggong-shuifa.pdf](qinggong-shuifa.pdf) | 刘月芳《清宫水法》完整 7 页，保留原站 OCR 字层 |
+| [originals-partial.zip](originals-partial.zip) | 399 份原始单页 PDF，保留原名与字节 |
+| [publication-partial.pdf](publication-partial.pdf) | 399 页可取得扫描，按原编号排序，附 37 条核对过的篇名书签 |
+| [citation.md](citation.md) | 原始出处、印刷页码及 GB/T 7714 析出文献著录 |
+| [download-verification.csv](download-verification.csv) · [failed_pages.csv](failed_pages.csv) | 逐号请求与完整性记录，含主站和官方图片域名链接 |
+| [dpm_2794.py](dpm_2794.py) · [bookmarks.json](bookmarks.json) | 可续跑下载和打包脚本，附篇名与文件编号表 |
+| [dpm-2794-research-kit.zip](dpm-2794-research-kit.zip) | 文章、出处、报告、清单与脚本的轻量压缩包。两份大文件分别下载 |
 
-用户添加域名后复测：当前实例的配置修订 2 显示 `*.dpm.org.cn` 和 `*.dpm.org`，网络策略的应用状态为未知。运行中的代理诊断未列出故宫域名，并报告省略了部分域名模式。脚本的 robots.txt 检查和 T00191 的直接请求均仍收到 CONNECT 403，Chromium 重新加载仍显示 `ERR_TUNNEL_CONNECTION_FAILED`。环境草稿另有精确主机名 `www.dpm.org.cn`，目前等待保存、发布并在新实例验证。
+## 来源与核验范围
 
-本次从原站取得 0 份 PDF。用户报告 T00001 至 T00005、T00190、T00196 可在其浏览器访问，T00000 不可访问。T00191 是用户提供的疑似文章首页。见 [已知链接](known_links.csv)和[云端失败与未请求清单](failed_pages.csv)。清单仅覆盖已知链接，整本范围尚未核实。
+故宫博物院官网《清宫水法》阅读器将原始出处标为《清代宫史求实》，列出资源 2794 的 T00191_00.pdf 至 T00197_00.pdf。题署、印刷页码 191–197、跨页正文和尾注均已核对。T00190 是前篇的注释。T00198 是尚洪英《清代最后一座帝王陵墓》的首页。
 
-## 出处追溯
+以 T00001–T00458 为连续核验范围。T00001 已是王树卿在清宫史研究会第二次学术讨论会开幕式上的发言，印刷第 1 页。已取得的扫描中未见封面、扉页、版权页、序言或原书目录。T00458 的印刷页码是 458，页尾仍是续文。T00459 和后续若干探测地址未返回 PDF，因此纸本总页数、完整数字化范围、编者、出版地、出版社、出版年和 ISBN 仍待核实。
 
-《清宫水法》、刘月芳及 T00191 之间的对应关系目前均待原页核实。书名、编著者、出版地、出版社、出版年、ISBN、原书总页数、文章印刷起止页及 GB/T 7714 著录均待定。T00191 是数字文件编号，印刷页码须逐页读取。
+[故宫博物院《清宫水法》阅读器](https://www.dpm.org.cn/building/talk/224125.html) · [印刷第 1 页](https://www.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf) · [印刷第 458 页](https://www.dpm.org.cn/Uploads/pdf/2794/T00458_00.pdf)
 
-恢复访问后，先读取封面、扉页、版权页、序言、目录及阅读器的末页信息，记录对应的文件编号。核阅 T00191 前后的印刷页码、篇名、署名、续文和下一篇开头，并用阅读器末页、封底及正文终点核对整本文件范围。原始扫描、合并本、文章单篇、书签及 OCR 版均待取得原始 PDF 后制作。
+## 下载与完整性检查
 
-[故宫原站疑似文章首页](https://www.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf)
+- 逐号核验 458 个编号，取得 399 页。可取得范围为 1–127、158–293、323–458。缺失 59 个编号，分布为 128–157、294–322。
+- 主站与阅读器采用的 img.dpm.org.cn 均已对范围内的缺页逐号核验。主站结果为 404 共 59 个，官方图片域名结果为 404 共 59 个。云端 Chromium 打开 T00128 时也显示故宫站内 404 页。
+- 收到的 PDF 均检查文件头、结束标记、每文件一页、无需输入密码和可渲染性。使用 SHA-256 检查原文件和渲染预览是否重复。页面按原文件编号编排，沿用编号作为 PDF 页标签。人工查看了书签所指篇名、文章边界、缺页相邻页和 OCR 页脚存疑的页面。T00170 和 T00343 的页脚文字识别有误，已回看扫描图确认印刷页码为 170 和 343。
+- 合并直接复制 PDF 页面。逐页比对合并前后的预览、原压缩图像流和文字。原件 ZIP 逐项检查 CRC 和 SHA-256。保留原有 OCR，399 页带可检索文字。扫描水印和图像保持原样，未做有损压缩。
+- 合并版保留编号缺口。故宫博物院的原有 OCR 可能误识别字形和页码，引文以扫描内容为准。篇名书签取自所核对的原页，原书目录仍待取得。
+- 故宫博物院网站版权声明要求注明作者及来源。各扫描来源为故宫博物院网站，篇名及署名以原页为据。 [版权声明](https://www.dpm.org.cn/bottom/privacy/236341.html)
 
-## 可续跑脚本
+## 可续跑
 
-在当前云环境中，Python 已安装 PyMuPDF（导入名 `fitz`）。从本目录执行下列命令可获取已知页，并将源文件和运行日志保存到仓库外。
+脚本使用 Python 3 和 PyMuPDF。它先检查 robots.txt，再按编号顺序发起请求，两次请求的起始时间至少相隔两秒。指定官方图片域名可复查缺页。已有有效 PDF 保存在 originals 目录，重新运行会核验并跳过。离线模式只处理已有文件。
 
-```bash
-python3 dpm_2794.py /workspace/scratch/dpm-2794 --known
-```
+~~~bash
+python3 dpm_2794.py /workspace/scratch/dpm-2794 --last 458 --article 191 197
+python3 dpm_2794.py /workspace/scratch/dpm-2794 --last 458 --host img.dpm.org.cn
+python3 dpm_2794.py /workspace/scratch/dpm-2794 --offline --last 458 --article 191 197 --partial --bookmarks bookmarks.json
+~~~
 
-确认完整范围和文章边界后，将环境变量 `DPM_LAST_FILE`、`DPM_ARTICLE_FIRST_FILE`、`DPM_ARTICLE_LAST_FILE` 分别设为核实后的十进制文件编号，再执行：
+每次运行会写入 verification.csv 和 failed_pages.csv，切换主机前可保存上一次运行日志。存在缺页时退出码为 1。使用 --partial 生成标明不完整的合并本与原件 ZIP。T00458 是本次连续核验范围的上限及目前取得的最高编号。
 
-```bash
-python3 dpm_2794.py /workspace/scratch/dpm-2794 \
-  --last "$DPM_LAST_FILE" \
-  --article "$DPM_ARTICLE_FIRST_FILE" "$DPM_ARTICLE_LAST_FILE"
-```
+## 文件校验值
 
-脚本先检查 robots.txt，之后以至少两秒间隔顺序请求，每次写入一份经验证的原始 PDF。重新运行会复核并跳过有效本地文件。遇到访问限制或限流会中止后续请求。支持用 `--offline` 对手工下载并保存到输出目录 `originals/` 的 PDF 执行离线核验。每次运行生成 `verification.csv` 和 `failed_pages.csv`。
-
-完整范围通过后才生成 `publication.pdf` 和 `originals.zip`。给定且集齐文章范围时生成 `清宫水法.pdf`。合并直接复制源 PDF 页面，并逐页比对合并前后的灰度预览哈希。ZIP 检查每份文件的 SHA-256。报告标出字节重复、预览重复和疑似空白页，仍须人工核查印刷页码、顺序及原书留白。可通过 `--bookmarks` 提供经人工核对的书签 JSON，每项依次为层级（从 1 起）、标题、文件编号。若站方明确禁止自动下载，请使用原站允许的人工访问方式。
+~~~text
+f367aaf6abd7be5513fa3f8b40c516bd6776a136df6f46253379f275cf6aa978  publication-partial.pdf
+4826d1b1c4aaa5a2b8cf6b3aeeaa2ef93b5cb9bb7c857f170bdd1df257dba145  originals-partial.zip
+dbeb14c0b304b13f739dd874e42ef1560f12f806318ac95cbfd1df3197a2e03c  qinggong-shuifa.pdf
+~~~

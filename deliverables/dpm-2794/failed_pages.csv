@@ -1,9 +1,60 @@
-﻿文件编号,文件名,原站链接,云端状态,原因
-1,T00001_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-2,T00002_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00002_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-3,T00003_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00003_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-4,T00004_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00004_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-5,T00005_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00005_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-190,T00190_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00190_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
-191,T00191_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf,已尝试，未取得文件,curl 代理 CONNECT 403，Chromium ERR_TUNNEL_CONNECTION_FAILED
-196,T00196_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00196_00.pdf,未发出页面请求,robots.txt 请求先被云环境代理拦截
+﻿number,filename,www_url,www_http,www_status,cdn_url,cdn_http,cdn_status,sha256,bytes,pymupdf_ocr_characters,ocr_footer,review,error
+128,T00128_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00128_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00128_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+129,T00129_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00129_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00129_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+130,T00130_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00130_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00130_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+131,T00131_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00131_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00131_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+132,T00132_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00132_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00132_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+133,T00133_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00133_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00133_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+134,T00134_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00134_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00134_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+135,T00135_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00135_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00135_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+136,T00136_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00136_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00136_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+137,T00137_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00137_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00137_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+138,T00138_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00138_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00138_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+139,T00139_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00139_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00139_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+140,T00140_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00140_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00140_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+141,T00141_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00141_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00141_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+142,T00142_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00142_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00142_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+143,T00143_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00143_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00143_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+144,T00144_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00144_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00144_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+145,T00145_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00145_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00145_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+146,T00146_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00146_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00146_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+147,T00147_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00147_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00147_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+148,T00148_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00148_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00148_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+149,T00149_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00149_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00149_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+150,T00150_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00150_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00150_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+151,T00151_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00151_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00151_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+152,T00152_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00152_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00152_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+153,T00153_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00153_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00153_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+154,T00154_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00154_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00154_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+155,T00155_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00155_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00155_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+156,T00156_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00156_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00156_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+157,T00157_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00157_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00157_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+294,T00294_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00294_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00294_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+295,T00295_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00295_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00295_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+296,T00296_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00296_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00296_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+297,T00297_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00297_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00297_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+298,T00298_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00298_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00298_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+299,T00299_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00299_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00299_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+300,T00300_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00300_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00300_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+301,T00301_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00301_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00301_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+302,T00302_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00302_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00302_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+303,T00303_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00303_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00303_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+304,T00304_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00304_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00304_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+305,T00305_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00305_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00305_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+306,T00306_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00306_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00306_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+307,T00307_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00307_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00307_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+308,T00308_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00308_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00308_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+309,T00309_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00309_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00309_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+310,T00310_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00310_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00310_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+311,T00311_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00311_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00311_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+312,T00312_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00312_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00312_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+313,T00313_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00313_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00313_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+314,T00314_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00314_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00314_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+315,T00315_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00315_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00315_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+316,T00316_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00316_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00316_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+317,T00317_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00317_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00317_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+318,T00318_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00318_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00318_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+319,T00319_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00319_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00319_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+320,T00320_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00320_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00320_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+321,T00321_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00321_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00321_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found
+322,T00322_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00322_00.pdf,404,failed,https://img.dpm.org.cn/Uploads/pdf/2794/T00322_00.pdf,404,failed,,,,,,HTTP Error 404: Not Found | HTTP Error 404: Not Found

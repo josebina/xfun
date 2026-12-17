@@ -1,9 +1,32 @@
-﻿文件编号,文件名,原站链接,证据
-1,T00001_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf,用户报告浏览器可访问
-2,T00002_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00002_00.pdf,用户报告浏览器可访问
-3,T00003_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00003_00.pdf,用户报告浏览器可访问
-4,T00004_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00004_00.pdf,用户报告浏览器可访问
-5,T00005_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00005_00.pdf,用户报告浏览器可访问
-190,T00190_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00190_00.pdf,用户报告浏览器可访问
-191,T00191_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf,任务提供的疑似文章首页
-196,T00196_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00196_00.pdf,用户报告浏览器可访问
+﻿文件编号,文件名,主站链接,阅读器所用域名链接,证据
+1,T00001_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00001_00.pdf,主站 PDF 已获得
+127,T00127_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00127_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00127_00.pdf,主站 PDF 已获得
+128,T00128_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00128_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00128_00.pdf,连续核验范围内缺页，详见失败清单
+157,T00157_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00157_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00157_00.pdf,连续核验范围内缺页，详见失败清单
+158,T00158_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00158_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00158_00.pdf,主站 PDF 已获得
+190,T00190_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00190_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00190_00.pdf,主站 PDF 已获得
+191,T00191_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00191_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+192,T00192_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00192_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00192_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+193,T00193_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00193_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00193_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+194,T00194_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00194_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00194_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+195,T00195_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00195_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00195_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+196,T00196_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00196_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00196_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+197,T00197_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00197_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00197_00.pdf,官方文章阅读器列出，主站 PDF 已获得
+198,T00198_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00198_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00198_00.pdf,主站 PDF 已获得
+293,T00293_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00293_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00293_00.pdf,主站 PDF 已获得
+294,T00294_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00294_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00294_00.pdf,连续核验范围内缺页，详见失败清单
+322,T00322_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00322_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00322_00.pdf,连续核验范围内缺页，详见失败清单
+323,T00323_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00323_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00323_00.pdf,主站 PDF 已获得
+458,T00458_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00458_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00458_00.pdf,主站 PDF 已获得
+459,T00459_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00459_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00459_00.pdf,主站末端抽查返回 404
+460,T00460_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00460_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00460_00.pdf,主站末端抽查返回 404
+461,T00461_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00461_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00461_00.pdf,官方图片域名末端抽查返回 404
+463,T00463_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00463_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00463_00.pdf,官方图片域名末端抽查返回 404
+464,T00464_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00464_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00464_00.pdf,主站末端抽查返回 404
+470,T00470_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00470_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00470_00.pdf,官方图片域名末端抽查返回 404
+480,T00480_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00480_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00480_00.pdf,主站末端抽查返回 404
+496,T00496_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00496_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00496_00.pdf,主站末端抽查返回 404
+500,T00500_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00500_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00500_00.pdf,主站末端抽查返回 404
+504,T00504_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00504_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00504_00.pdf,主站末端抽查返回 404
+508,T00508_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00508_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00508_00.pdf,主站末端抽查返回 404
+512,T00512_00.pdf,https://www.dpm.org.cn/Uploads/pdf/2794/T00512_00.pdf,https://img.dpm.org.cn/Uploads/pdf/2794/T00512_00.pdf,主站末端抽查返回 404

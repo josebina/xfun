@@ -66,6 +66,7 @@ def check_robots(pages):
     except HTTPError as error:
         if error.code not in {404, 410}:
             raise
+        rules.parse([])
     forbidden = next((page for page in pages if not rules.can_fetch(USER_AGENT, url(page))), None)
     if forbidden is not None:
         raise ValueError(f"robots.txt disallows {url(forbidden)}")

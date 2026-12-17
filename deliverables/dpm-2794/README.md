@@ -4,6 +4,8 @@
 
 云端通过 curl 请求 T00191_00.pdf 时，HTTPS 代理在 CONNECT 阶段返回 403。共享 Chromium 打开同一地址时显示 `ERR_TUNNEL_CONNECTION_FAILED`。脚本访问 `robots.txt` 也在代理处中断。这些结果无法判断故宫原站的状态或下载规则。已在 xfun 云环境草稿中申请仅放行 `www.dpm.org.cn`。
 
+用户添加域名后复测：当前实例的配置修订 2 显示 `*.dpm.org.cn` 和 `*.dpm.org`，网络策略的应用状态为未知。运行中的代理诊断未列出故宫域名，并报告省略了部分域名模式。脚本的 robots.txt 检查和 T00191 的直接请求均仍收到 CONNECT 403，Chromium 重新加载仍显示 `ERR_TUNNEL_CONNECTION_FAILED`。环境草稿另有精确主机名 `www.dpm.org.cn`，目前等待保存、发布并在新实例验证。
+
 本次从原站取得 0 份 PDF。用户报告 T00001 至 T00005、T00190、T00196 可在其浏览器访问，T00000 不可访问。T00191 是用户提供的疑似文章首页。见 [已知链接](known_links.csv)和[云端失败与未请求清单](failed_pages.csv)。清单仅覆盖已知链接，整本范围尚未核实。
 
 ## 出处追溯

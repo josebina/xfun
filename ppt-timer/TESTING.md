@@ -1,0 +1,38 @@
+# 实现与验收记录
+
+## 选型和实现
+
+- 采用 C# 5、.NET Framework 4.8 WinForms、Win32、COM 后期绑定。与 VSTO 相比无需在 Office 中注册加载项，可以独立运行。与纯窗口标题检测相比，PowerPoint 对象模型能区分不同目录的同名文件。WinForms 可以直接控制窗口样式，复用系统运行库。未使用 Office PIA、VBA、网络请求或外部服务。
+- src/PowerPoint.cs 在独立 STA 线程约每 600 ms 读取一次已有 PowerPoint 实例，优先通过 ROT 访问，辅以原生对象模型入口。依据 [SlideShowWindows](https://learn.microsoft.com/office/vba/api/powerpoint.application.slideshowwindows) 和 [SlideShowWindow.Presentation](https://learn.microsoft.com/office/vba/api/powerpoint.slideshowwindow.presentation) 定位文件，编辑阶段用 [ActivePresentation](https://learn.microsoft.com/office/vba/api/powerpoint.application.activepresentation)。不主动创建 Office 实例。忙碌时跳过失败采样，避免把 COM 错误当作退出。一次只跟踪一个可连接的 PowerPoint 应用实例。多场放映优先前台窗口，再取活动文稿或上次焦点。非当前文件独立保留计时，只有当前一轮触发声音。
+- src/Model.cs 处理每个文件的进入、离开、手动暂停、自动暂停、待选择、结束锁定和归零提醒。保留最多 16 个非当前、非放映 PPT 会话及当前会话。记录已用毫秒与计时锚点，运行时使用 Stopwatch，不按刷新次数扣秒。跨进程恢复依赖 UTC 时间，手动改系统时间会影响重启恢复。状态变化时写文件，放映中约每 10 秒另存检查点，临时文件替换并保留上版。若程序离线时放映消失，使用最后检查点估计退出时刻。离线期间退出又进入无法精确还原。
+- src/Program.cs 使用用户登录会话内的命名互斥体、托盘、计时调度和屏幕选择。src/Overlay.cs 使用 WS_EX_NOACTIVATE、WM_MOUSEACTIVATE、SWP_NOACTIVATE 和置顶窗口，不安装键盘钩子。约每 100 ms 刷新，按 [PerMonitorV2](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms) 和屏幕工作区换算位置。按窗口句柄定位，必要时按 screenClass 或坐标估算。src/Preferences.cs 管理本地设置，登录启动使用当前用户 Run 键。
+
+## 已验证
+
+Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
+
+tests/Tests.cs 共 43 项断言通过。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
+
+- 600 秒演讲在第 180 秒退出、190 秒重进，连续模式剩 410 秒，暂停模式剩 420 秒。
+- 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 713 ms，强制回收后托管堆增量约 21 KB。阻塞约 3.1 秒后对比 UTC 差 0 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。
+
+## Windows 与 Office 待验收
+
+当前环境没有 Windows 11、桌面 PowerPoint、投影或翻页笔。下列项目均需实测。可选集成脚本 tests/PowerPointSmoke.ps1 供 Windows PowerShell 在允许脚本执行的测试机上运行。先关闭其他放映、启动计时器、打开自动识别、使用默认恢复时限。在两种模式下各执行一次。脚本新建临时两页 PPTX，放映、翻页、退出、重入并检查 XML，最后关闭并清理临时文件。脚本本身尚未实机运行。
+
+|测试步骤|检查结果|
+|---|---|
+|在 Office 2016 与新版 Microsoft 365、32/64 位 Office 各试一次；启动计时器两次，双击打开本地 PPT|托盘仅一个图标，出现待命时间，设置持久化|
+|F5、Shift+F5，连续动画、跳页、翻页笔、Alt+Tab，拖动后直接按方向键|每轮只启动一次，焦点留在放映，切应用不重置，窗口无抖动|
+|设 01:05，移开鼠标，观察 01:00、00:10、归零和 +00:23；另将黄色阈值调至 30 秒测试高亮持续时间|先黄后红，归零无对话框，提示音开启仅一次，超时正确；整分钟高亮约 3 秒|
+|两种模式各在 07:00 按 Esc，等 10 秒后从当前页重放；另试超限、手动暂停、结束和重置|约 06:50 或 07:00，允许采样延迟；超限提示选择，手动状态保留，结束后能另开一轮|
+|打开两个同名文件，交替放映，关闭一个再打开|按路径恢复，不串轮|
+|扩展、复制、演讲者视图、混合 100%/150% DPI、负坐标布局、拔插投影、调分辨率|四种显示模式正确，同步无漂移，断开后窗口可见或按隐私规则隐藏|
+|拖动、缩放、隐藏、重启、任务管理器结束进程后重开，验证登录启动|设置保留，隐藏期间继续计时，恢复检查点，无重复实例|
+|连续放映 8 小时并与外部秒表对照，每小时记录 CPU、工作集、句柄与 GDI 对象数|检查累计偏差、内存或句柄持续增长及 Office 退出后有无残留进程|
+
+已知边界包括 Office 注册延迟、不同权限、受保护视图、多个独立 Office 进程、未保存或改名文件、非常短的退出再进入、其他置顶软件和特殊全屏环境。采样与 Office 响应会影响起止识别精度。演讲者屏由显示器布局推断，无法保证识别所有会议室布线。首版未签名。
+
+## 维护和构建
+
+Windows 11 在项目目录执行 build.cmd，调用系统 .NET Framework C# 编译器，先跑测试再输出 bin\TalkTimer.exe 和配置文件。Linux 可用 Mono 6.12（mcs、mono、System.Windows.Forms、System.Drawing）执行 sh build-mono.sh。测试不要求安装 Office。发布时将 EXE、同名 .config、README.md 和 TESTING.md 放入 ZIP，排除 Tests.exe、用户设置及 PPT。升级时同步修改程序集版本、文档与标签，保留 XML 字段兼容性并测试旧版数据。新演示软件可将自身状态转换为 Snapshot，时间规则和界面独立于 Office 接口。

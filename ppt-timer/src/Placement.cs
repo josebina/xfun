@@ -6,6 +6,28 @@ namespace TalkTimer
 {
     public enum Avoidance { Move, Fade, Off }
 
+    // Keep the current clear location during animation or a single missed scan.
+    internal sealed class PlacementHistory
+    {
+        int clearSamples;
+        public Rectangle Current { get; private set; }
+        public bool Fade { get; private set; }
+
+        public void Update(Rectangle home,Rectangle area,SlideMap map,Avoidance mode,bool reset,bool visualSample,bool fresh=true)
+        {
+            if (reset || mode!=Avoidance.Move || map==null || !map.Clear(Current)) clearSamples=0;
+            else if (Current!=home)
+            {
+                if (!map.Clear(home)) { clearSamples=0; return; }
+                if (visualSample && (!fresh || ++clearSamples<2)) return;
+            }
+            clearSamples=0;
+            bool dim=mode!=Avoidance.Off && map==null;
+            Current=map==null ? home : map.Place(home,area,mode,out dim);
+            Fade=dim;
+        }
+    }
+
     internal class SlideMap
     {
         public readonly List<Rectangle> Text = new List<Rectangle>();
@@ -48,7 +70,9 @@ namespace TalkTimer
             {
                 int step=Math.Max(6,home.Height/8);
                 int radius=Radius(home,area);
-                int best=radius*radius+1;
+                int best=int.MaxValue;
+                bool banner=home.Top-area.Top<=home.Height || area.Bottom-home.Bottom<=home.Height;
+                int padding=Math.Min(14,Math.Max(6,home.Width/16));
                 int extent=radius/step*step;
                 var result=home;
                 int vertical=Math.Min(extent,220/step*step);
@@ -57,10 +81,18 @@ namespace TalkTimer
                 {
                     int x=Math.Max(area.Left,Math.Min(area.Right-home.Width,home.Left+dx));
                     int y=Math.Max(area.Top,Math.Min(area.Bottom-home.Height,home.Top+dy));
-                    int dist=(x-home.Left)*(x-home.Left)+(y-home.Top)*(y-home.Top);
-                    if (dist>=best) continue;
+                    int horizontal=x-home.Left, verticalMove=y-home.Top;
+                    int dist=horizontal*horizontal+verticalMove*verticalMove;
+                    if (dist>radius*radius) continue;
+                    // Near a header/footer, favor a clear gap on the same line over
+                    // dropping into the next row. Still allow a shorter vertical move.
+                    int score=dist+(banner ? verticalMove*verticalMove : 0);
+                    if (score>=best) continue;
                     var candidate=new Rectangle(x,y,home.Width,home.Height);
-                    if (Clear(candidate)) { best=dist; result=candidate; }
+                    if (!Clear(candidate)) continue;
+                    if (!Clear(Rectangle.Inflate(candidate,padding,5)))
+                        score+=home.Height*home.Height;
+                    if (score<best) { best=score; result=candidate; }
                 }
                 if (result!=home) return result;
             }

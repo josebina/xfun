@@ -29,14 +29,16 @@ namespace TalkTimer
 
         bool dragging, hover, dirty = true;
         Point grab;
-        Rectangle area, lastHome, lastArea, placement;
+        Rectangle area, lastHome, lastArea;
         SlideMap lastMap, visual;
         long nextScan;
         IntPtr lastSlide;
         public bool Scanning { get { return visual!=null; } }
         Avoidance lastMode;
-        bool fade;
+        readonly PlacementHistory placement=new PlacementHistory();
         string digits, caption;
+        int[] paintedFrame;
+        Size paintedSize;
         int fontSize;
         Tone tone;
         public event Action<double,double> Moved;
@@ -83,16 +85,18 @@ namespace TalkTimer
             var home=new Rectangle(area.Left+(int)((area.Width-w)*o.X),area.Top+(int)((area.Height-h)*o.Y),w,h);
             Avoidance mode=protect ? o.Avoid : Avoidance.Off;
             bool reset=lastHome!=home || lastArea!=area || lastMode!=mode || lastSlide!=slide;
+            bool fresh=false;
             bool scan=protect && o.LocalScan && slide!=IntPtr.Zero;
             bool changed=reset || lastMap!=map || (!scan && visual!=null);
             if (reset || !scan) { nextScan=0; visual=null; }
             if (scan && idle && !dragging && !hover && now>=nextScan)
             {
-                nextScan=now+750;
+                nextScan=now+600;
                 try
                 {
-                    var result=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity);
-                    if (result!=null) { visual=result; changed=true; }
+                    var result=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity,
+                        Visible && paintedSize==ClientSize ? paintedFrame : null);
+                    if (result!=null) { visual=result; changed=true; fresh=true; }
                 }
                 catch (System.ComponentModel.Win32Exception) { }
                 catch (ExternalException) { }
@@ -108,12 +112,9 @@ namespace TalkTimer
                     if (map!=null) combined.Text.AddRange(map.Text);
                     combined.Text.AddRange(visual.Text);
                 }
-                fade=mode!=Avoidance.Off && combined==null;
-                // Stay put if the original anchor is still obstructed and this position is clear.
-                if (reset || mode!=Avoidance.Move || combined==null || combined.Clear(home) || !combined.Clear(placement))
-                    placement=combined==null ? home : combined.Place(home,area,mode,out fade);
+                placement.Update(home,area,combined,mode,reset,visual!=null,fresh);
             }
-            if (!dragging && Bounds!=placement) Bounds=placement;
+            if (!dragging && Bounds!=placement.Current) Bounds=placement.Current;
             int size = (int)(o.Font * scale);
             if (dirty || digits != face.Digits || caption != label || tone != face.Tone || fontSize != size)
             {
@@ -121,7 +122,7 @@ namespace TalkTimer
                 dirty = false;
                 Invalidate();
             }
-            double target = hover || dragging ? 1 : SlideMap.Alpha(face,o,fade && label=="")/100.0;
+            double target = hover || dragging ? 1 : SlideMap.Alpha(face,o,placement.Fade && label=="")/100.0;
             if (!Visible) { Opacity = target; Show(); }
             else if (Math.Abs(Opacity-target) > .005)
                 Opacity += Math.Max(-.22, Math.Min(.22, target-Opacity));
@@ -143,7 +144,23 @@ namespace TalkTimer
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (digits == null) return;
+            if (digits==null || Width<=0 || Height<=0) return;
+            // Use the exact same rendered pixels for display and for rejecting our own strokes.
+            using (var image=new Bitmap(Width,Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            {
+                using (var g=Graphics.FromImage(image))
+                {
+                    g.Clear(BackColor);
+                    PaintFace(g);
+                }
+                paintedFrame=LocalEdges.Pixels(image);
+                paintedSize=image.Size;
+                e.Graphics.DrawImageUnscaled(image,0,0);
+            }
+        }
+
+        void PaintFace(Graphics g)
+        {
             Color ink = tone == Tone.Normal ? Color.White : tone == Tone.Warning ? Color.FromArgb(255,207,92) :
                 tone == Tone.Over ? Color.FromArgb(255,150,104) : Color.FromArgb(255,100,107);
             int band = caption == "" ? 0 : Height/4;
@@ -151,10 +168,10 @@ namespace TalkTimer
             const TextFormatFlags align = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
             using (var font = new Font("Consolas", Math.Max(1,px), FontStyle.Bold, GraphicsUnit.Pixel))
-                TextRenderer.DrawText(e.Graphics,digits,font,new Rectangle(0,0,Width,Height-band),ink,align);
+                TextRenderer.DrawText(g,digits,font,new Rectangle(0,0,Width,Height-band),ink,align);
             if (band > 0)
                 using (var font = new Font("Microsoft YaHei UI",Math.Max(1,band*.7f),GraphicsUnit.Pixel))
-                    TextRenderer.DrawText(e.Graphics,caption,font,new Rectangle(0,Height-band-Height/20,Width,band),ink,align);
+                    TextRenderer.DrawText(g,caption,font,new Rectangle(0,Height-band-Height/20,Width,band),ink,align);
         }
     }
 }

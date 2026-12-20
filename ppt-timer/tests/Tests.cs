@@ -180,8 +180,81 @@ class Tests
         var left=map.Place(anchor,area,Avoidance.Move,out dim);
         Check(left.Right<header.Left && left.Top==0 && !dim,"wide horizontal fallback when below occupied");
     }
+    static int Blend(int bg,int fg,double opacity)
+    {
+        int mixed=0;
+        for (int i=0;i<24;i+=8)
+            mixed|=(int)Math.Round(((bg>>i)&255)*(1-opacity)+((fg>>i)&255)*opacity)<<i;
+        return mixed;
+    }
+
+    // Model wide, widely spaced strokes on two 1920x1080 title bars. Never read a user's slide.
+    static SlideMap Banner(Rectangle timer, int end, bool green, double alpha, bool layered, int phase)
+    {
+        var roi=new Rectangle(1040,0,880,320);
+        int[] image=new int[roi.Width*roi.Height];
+        int[] overlay=new int[timer.Width*timer.Height];
+        var header=new Rectangle(80,green?27:68,Math.Max(0,end-80),green?80:56);
+        for(int i=0;i<image.Length;i++)
+        {
+            int x=i%roi.Width+roi.Left,y=i/roi.Width;
+            int bg=green ? 0x78923d : 0xffffff;
+            if(header.Contains(x,y) && ((end-x)%22<7 || (end-x)%45<4)) bg=green?0xffffff:0x101010;
+            if (timer.Contains(x,y))
+            {
+                int digit=(x-timer.Left+phase)%38;
+                int fg=digit>=5 && digit<=11 && y>=25 && y<=63 ? 0xffffff : 0x111823;
+                overlay[(y-timer.Top)*timer.Width+x-timer.Left]=fg;
+                if (layered) bg=Blend(bg,fg,alpha);
+            }
+            image[i]=bg;
+        }
+        return LocalEdges.Analyze(image,roi,timer,alpha,overlay);
+    }
+
+    static void BannerCases()
+    {
+        var screen=new Rectangle(0,0,1920,1080);
+        var home=new Rectangle(1576,0,192,88);
+        foreach (bool green in new[]{true,false})
+        {
+            int end=green ? 1656 : 1684;
+            foreach (double alpha in new[]{.18,.40,.65})
+            foreach (bool layered in new[]{true,false})
+            {
+                var edges=Banner(home,end,green,alpha,layered,0);
+                bool dim;
+                var target=edges.Place(home,screen,Avoidance.Move,out dim);
+                Check(target.Left>=end+8 && target.Y==0 && screen.Contains(target) && !dim,
+                    "title end "+end+" alpha "+alpha+" layered "+layered+" new X="+target.Left);
+            }
+        }
+        var blank=Banner(home,0,true,.40,true,0);
+        Check(blank.Clear(home),"timer strokes alone don't cause movement");
+        var hit=Banner(home,1656,true,.40,true,0);
+        var h=new PlacementHistory();
+        h.Update(home,screen,hit,Avoidance.Move,true,true);
+        var safe=h.Current;
+        h.Update(home,screen,blank,Avoidance.Move,false,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,true,false);
+        Check(h.Current==safe && safe!=home,"one clear sample does not bounce");
+        h.Update(home,screen,Banner(safe,1656,true,.40,true,7),Avoidance.Move,false,true);
+        Check(h.Current==safe,"new digits after moving keep clear position");
+        h.Update(home,screen,blank,Avoidance.Move,false,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,true);
+        Check(h.Current==home,"two clear samples restore home");
+        h.Update(home,screen,hit,Avoidance.Fade,true,true);
+        Check(h.Current==home && h.Fade,"fade only still works on green");
+        h.Update(home,screen,hit,Avoidance.Off,true,false);
+        Check(h.Current==home && !h.Fade,"disabled mode restores home");
+        var ruled=new int[96*64];
+        for(int i=0;i<ruled.Length;i++) ruled[i]=i%96<50 ? 0x78923d : 0xffffff;
+        Check(LocalEdges.Analyze(ruled,new Rectangle(0,0,96,64),Rectangle.Empty,0).Text.Count==0,
+            "one straight border isn't a stroke pair");
+    }
     static void Main()
     {
+        BannerCases();
         ProtectedCases();
         HeaderCases();
         NewCases();

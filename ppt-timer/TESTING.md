@@ -7,6 +7,13 @@
 - src/Model.cs 处理每个文件的进入、离开、手动暂停、自动暂停、待选择、结束锁定和归零提醒。保留最多 16 个非当前、非放映 PPT 会话及当前会话。记录已用毫秒与计时锚点，运行时使用 Stopwatch，不按刷新次数扣秒。跨进程恢复依赖 UTC 时间，手动改系统时间会影响重启恢复。状态变化时写文件，放映中约每 10 秒另存检查点，临时文件替换并保留上版。若程序离线时放映消失，使用最后检查点估计退出时刻。离线期间退出又进入无法精确还原。
 - src/Program.cs 使用用户登录会话内的命名互斥体、托盘、计时调度和屏幕选择。src/Overlay.cs 使用 WS_EX_NOACTIVATE、WM_MOUSEACTIVATE、SWP_NOACTIVATE 和置顶窗口，不安装键盘钩子。约每 100 ms 刷新，按 [PerMonitorV2](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms) 和屏幕工作区换算位置。按窗口句柄定位，必要时按 screenClass 或坐标估算。src/Preferences.cs 管理本地设置，登录启动使用当前用户 Run 键。
 
+## 1.2.1 长标题与浅色文字
+
+- Overlay.cs 用同一帧绘制悬浮窗并提供其自身像素。LocalEdges.cs 从可见亮度变化中扣除计时器贡献，同时检查原始对比度，兼顾取屏包含和不包含悬浮窗两种情况。跨分块匹配方向相反的笔画边缘。全不透明时无法透视窗口，仍依赖 Office 文字坐标和周边可见信息。
+- Placement.cs 增加标题末端余量，页眉页脚区域优先选择距离相近的同行空白。当前位置安全时，连续两次有效画面采样确认原位置无遮挡后再移回。若当前位置出现遮挡则立即重选位置。
+- tests/Tests.cs 新增 19 项断言，模拟绿底浅字和白底深字、18% / 40% / 65% 不透明度、图层是否被取屏包含、位置稳定性、直线、关闭与仅淡显模式。
+- tests/Banner-Check.pptx 的三页均以图片作为页眉，可用 tests/make_banner_demo.py 重建。另一次 Mono 虚拟显示测试从 PPTX 中提取图片，叠加实际绘制的 192×88 计时器，使用 1920×1080 画布、原点 (1576, 0)、40% 不透明度及 13:47、13:39、11:11、08:58 四组数字。12 次合成检测通过。绿底页标题最右像素为 1651，窗口左沿移至 1675。白底页最右像素为 1680，左沿移至 1686。空白页保持 1576。此项使用新建样例，不是用户原始文件，也没有调用 Windows 实时取屏。现场验收时按 README 的三页测试步骤顺序放映，再倒序回看。
+
 ## 1.2.0 受保护视图和页眉避让
 
 - 检查 [ProtectedViewWindow.Presentation](https://learn.microsoft.com/office/vba/api/powerpoint.protectedviewwindow.presentation) 及 [Presentation.SlideShowWindow](https://learn.microsoft.com/office/vba/api/powerpoint.presentation.slideshowwindow)。Windows 路径按 POWERPNT 进程 ID 检查顶层和嵌套放映窗口，结合全屏客户区、标题和上次受保护文稿。仅读取当前状态，不启用编辑。不监听键盘。特殊宿主、全屏工具窗口、多份同名文稿及 Office 策略仍可能导致误判。
@@ -24,7 +31,7 @@
 
 Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。1.2 版在 Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
 
-tests/Tests.cs 共 88 项断言通过，新增模拟窗口标题、Office 延迟绑定、中断、切换报告、文本边界、遮挡淡显和屏幕坐标等测试。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
+tests/Tests.cs 共 107 项断言通过，新增模拟窗口标题、Office 延迟绑定、中断、切换报告、文本边界、遮挡淡显和屏幕坐标等测试。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
 
 - 600 秒演讲在第 180 秒退出、190 秒重进，连续模式剩 410 秒，暂停模式剩 420 秒。
 - 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 1200 ms，强制回收后托管堆增量约 3.5 KB。阻塞约 3.1 秒后对比 UTC 差 2 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。

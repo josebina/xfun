@@ -233,27 +233,115 @@ class Tests
         Check(blank.Clear(home),"timer strokes alone don't cause movement");
         var hit=Banner(home,1656,true,.40,true,0);
         var h=new PlacementHistory();
-        h.Update(home,screen,hit,Avoidance.Move,true,true);
+        h.Update(home,screen,hit,Avoidance.Move,true,true,0,true);
+        Check(h.Current==home && h.Fade,"first hit dims in place");
+        h.Update(home,screen,hit,Avoidance.Move,false,true,600,true);
         var safe=h.Current;
-        h.Update(home,screen,blank,Avoidance.Move,false,true);
-        h.Update(home,screen,blank,Avoidance.Move,false,true,false);
+        h.Update(home,screen,blank,Avoidance.Move,false,true,1200,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,false,1400,true);
         Check(h.Current==safe && safe!=home,"one clear sample does not bounce");
-        h.Update(home,screen,Banner(safe,1656,true,.40,true,7),Avoidance.Move,false,true);
+        h.Update(home,screen,Banner(safe,1656,true,.40,true,7),Avoidance.Move,false,true,1800,true);
         Check(h.Current==safe,"new digits after moving keep clear position");
-        h.Update(home,screen,blank,Avoidance.Move,false,true);
-        h.Update(home,screen,blank,Avoidance.Move,false,true);
-        Check(h.Current==home,"two clear samples restore home");
-        h.Update(home,screen,hit,Avoidance.Fade,true,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,true,2400,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,true,3000,true);
+        Check(h.Current==safe,"two samples still hold the safe location");
+        h.Update(home,screen,blank,Avoidance.Move,false,true,3600,true);
+        Check(h.Current==home,"three clear samples restore home");
+        h.Update(home,screen,hit,Avoidance.Fade,true,true,4200,true);
         Check(h.Current==home && h.Fade,"fade only still works on green");
-        h.Update(home,screen,hit,Avoidance.Off,true,false);
+        h.Update(home,screen,hit,Avoidance.Off,true,true,4800,true);
         Check(h.Current==home && !h.Fade,"disabled mode restores home");
         var ruled=new int[96*64];
         for(int i=0;i<ruled.Length;i++) ruled[i]=i%96<50 ? 0x78923d : 0xffffff;
         Check(LocalEdges.Analyze(ruled,new Rectangle(0,0,96,64),Rectangle.Empty,0).Text.Count==0,
             "one straight border isn't a stroke pair");
     }
+    static void QuietCases()
+    {
+        var o=new Options();
+        var normal=Face.At(125000,o);
+        var basic=Appearance.Select(o,normal,BackgroundKind.Normal,0,false,false);
+        Check(basic.Panel==30 && basic.Digits==55,"default split opacity");
+        var dark=Appearance.Select(o,normal,BackgroundKind.Dark,0,false,false);
+        Check(dark.Panel==10 && dark.Digits==55,"dark slide keeps digits");
+        var complex=Appearance.Select(o,normal,BackgroundKind.Complex,0,false,false);
+        Check(complex.Panel==15 && complex.Digits==45,"complex slide");
+        var blocked=Appearance.Select(o,normal,BackgroundKind.Light,1,false,false);
+        var partial=Appearance.Select(o,normal,BackgroundKind.Light,.15,false,false);
+        Check(blocked.Panel==5 && blocked.Digits==25 && blocked.DarkInk &&
+            partial.Panel>blocked.Panel && partial.Digits>blocked.Digits,"proportional fading on white");
+        var hover=Appearance.Select(o,normal,BackgroundKind.Dark,1,true,false);
+        Check(hover.Panel==100 && hover.Digits==100,"hover restores full contrast");
+        foreach (int ms in new[]{120000,60000,10000,0,-4000})
+        {
+            var alert=Appearance.Select(o,Face.At(ms,o),BackgroundKind.Dark,1,false,false).Arrive(0,true);
+            Check(alert.Digits==100 && alert.Panel==(ms==120000?60:ms==60000?70:85),"alert priority "+ms);
+        }
+        Check(basic.Arrive(0,true).Digits==22 && basic.Arrive(100,true).Digits==33 &&
+            basic.Arrive(200,true).Digits==44 && basic.Arrive(300,true).Digits==55,"short fade-in");
+        Check(basic.Arrive(0,false).Digits==55,"instant switch");
+        var home=new Rectangle(0,0,100,60);
+        var area=new Rectangle(0,0,260,60);
+        var mask=new int[home.Width*home.Height];
+        for (int i=0;i<mask.Length;i++) if (i%100%19<6 && i/100>=12 && i/100<48) mask[i]=0xffffff;
+        var frame=basic.Compose(mask,100,60,Color.White);
+        Check(frame[0]==0 && ((uint)frame[3000]>>24)==140 && ((uint)frame[3010]>>24)==77,"rounded transparent corners and distinct alpha");
+        foreach (int gray in new[]{40,130,240})
+        {
+            var display=new int[frame.Length];
+            for (int i=0;i<frame.Length;i++)
+            {
+                int under=(int)Math.Round(gray*(255-(int)((uint)frame[i]>>24))/255.0);
+                display[i]=(frame[i]&0xffffff)+under*65793;
+            }
+            var scanned=LocalEdges.Analyze(display,home,home,1,frame,true);
+            Check(scanned.Clear(home) && scanned.Background.At(home,BackgroundKind.Normal)==
+                (gray<80 ? BackgroundKind.Dark : gray>190 ? BackgroundKind.Light : BackgroundKind.Normal),
+                "remove own layered digits at brightness "+gray);
+        }
+        var busy=new int[mask.Length];
+        for(int i=0;i<busy.Length;i++) busy[i]=i%2==0 ? 0 : 0xffffff;
+        Check(LocalEdges.Analyze(busy,home,Rectangle.Empty,0).Background.At(home,BackgroundKind.Normal)==
+            BackgroundKind.Complex,"high variance");
+        var map=new SlideMap(area,260,60);
+        map.Text.Add(new Rectangle(0,0,172,60));
+        map.Text.Add(new Rectangle(0,0,172,60));
+        map.Text.Add(new Rectangle(232,0,28,60));
+        var h=new PlacementHistory();
+        h.Update(home,area,map,Avoidance.Move,true,true,0,true);
+        h.Update(home,area,map,Avoidance.Move,false,true,600,true);
+        Check(h.Current.Left>0 && h.Overlap<.8 && h.Fade,"least obstructed position without empty space");
+        var duplicated=new SlideMap(area,260,60);
+        duplicated.Text.Add(new Rectangle(0,0,40,60));
+        duplicated.Text.Add(new Rectangle(20,0,40,60));
+        Check(Math.Abs(duplicated.Coverage(home,home,area)-.60)<.001,"overlapping observations counted once");
+        var slight=new SlideMap(area,260,60);
+        slight.Text.Add(new Rectangle(0,0,252,60));
+        h.Update(home,area,slight,Avoidance.Move,true,true,0,true);
+        h.Update(home,area,slight,Avoidance.Move,false,true,600,true);
+        Check(h.Current==home && h.Fade,"reject marginal move");
+        h.Update(home,area,duplicated,Avoidance.Move,true,true,0,true);
+        h.Update(home,area,duplicated,Avoidance.Move,false,true,600,true);
+        Rectangle moved=h.Current;
+        var empty=new SlideMap(area,260,60);
+        for (int i=1;i<=6;i++) h.Update(home,area,empty,Avoidance.Move,false,true,600+600*i,false);
+        Check(moved!=home && h.Current==moved,"safe spot can remain after slide changes");
+        var swap=new SlideMap(area,260,60);
+        swap.Text.Add(new Rectangle(100,0,160,60));
+        h.Update(home,area,duplicated,Avoidance.Move,true,true,0,true);
+        h.Update(home,area,duplicated,Avoidance.Move,false,true,600,true);
+        h.Update(home,area,swap,Avoidance.Move,false,true,1200,true);
+        h.Update(home,area,swap,Avoidance.Move,false,true,1800,true);
+        Check(h.Current==moved && h.Fade,"movement cooldown dims instead");
+        h.Update(home,area,swap,Avoidance.Move,false,true,3000,true);
+        Check(h.Current==home,"move after cooldown");
+        o.Opacity=60; o.FadeOpacity=12; o.UpgradeDisplay();
+        Check(o.Panel==45 && o.Ink==75 && o.MinPanel==4 && o.MinInk==19,"transfer earlier custom opacity");
+    }
+
     static void Main()
     {
+        QuietCases();
         BannerCases();
         ProtectedCases();
         HeaderCases();

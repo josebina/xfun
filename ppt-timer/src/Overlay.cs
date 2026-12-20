@@ -14,7 +14,7 @@ namespace TalkTimer
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams
         {
-            get { var p = base.CreateParams; p.ExStyle |= 0x08000080; return p; }
+            get { var p = base.CreateParams; p.ExStyle |= 0x08000080; if (layered) p.ExStyle |= 0x80000; return p; }
         }
         protected override void WndProc(ref Message m)
         {
@@ -28,10 +28,15 @@ namespace TalkTimer
         }
 
         bool dragging, hover, dirty = true;
+        bool layered=true;
+        public bool UsingLayers { get { return layered; } }
+        Appearance lastStyle;
+        BackgroundKind background;
+        long arrived=-10000;
         Point grab;
         Rectangle area, lastHome, lastArea;
         SlideMap lastMap, visual;
-        long nextScan;
+        long nextScan, lastVisual;
         IntPtr lastSlide;
         public bool Scanning { get { return visual!=null; } }
         Avoidance lastMode;
@@ -88,21 +93,32 @@ namespace TalkTimer
             bool fresh=false;
             bool scan=protect && o.LocalScan && slide!=IntPtr.Zero;
             bool changed=reset || lastMap!=map || (!scan && visual!=null);
-            if (reset || !scan) { nextScan=0; visual=null; }
+            if (reset) { nextScan=0; visual=null; }
+            if (!scan) visual=null;
+            if (!scan && protect && idle && !dragging && !hover && now>=nextScan)
+            {
+                nextScan=now+600;
+                fresh=changed=true;
+            }
             if (scan && idle && !dragging && !hover && now>=nextScan)
             {
                 nextScan=now+600;
                 try
                 {
                     var result=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity,
-                        Visible && paintedSize==ClientSize ? paintedFrame : null);
-                    if (result!=null) { visual=result; changed=true; fresh=true; }
+                        Visible && paintedSize==ClientSize ? paintedFrame : null,layered);
+                    if (result!=null) { visual=result; lastVisual=now; changed=true; fresh=true; }
                 }
                 catch (System.ComponentModel.Win32Exception) { }
                 catch (ExternalException) { }
                 catch (ArgumentException) { }
+                if (!fresh && now-lastVisual>=1800)
+                {
+                    visual=null;
+                    changed=fresh=true;
+                }
             }
-            if (changed)
+            if (changed && (reset || (idle && !dragging && !hover)))
             {
                 lastHome=home; lastArea=area; lastMap=map; lastMode=mode; lastSlide=slide;
                 SlideMap combined=map;
@@ -112,25 +128,84 @@ namespace TalkTimer
                     if (map!=null) combined.Text.AddRange(map.Text);
                     combined.Text.AddRange(visual.Text);
                 }
-                placement.Update(home,area,combined,mode,reset,visual!=null,fresh);
+                Rectangle previous=placement.Current;
+                placement.Update(home,area,combined,mode,reset,fresh,now,o.ReturnHome);
+                if (!reset && previous!=placement.Current && Visible && !dragging)
+                    arrived=now;
+                else if (reset) arrived=-10000;
+                background=visual==null ? BackgroundKind.Normal :
+                    visual.Background.At(placement.Current,background);
             }
-            if (!dragging && Bounds!=placement.Current) Bounds=placement.Current;
-            int size = (int)(o.Font * scale);
-            if (dirty || digits != face.Digits || caption != label || tone != face.Tone || fontSize != size)
+            Rectangle target=dragging ? Bounds : placement.Current;
+            int size=(int)(o.Font*scale);
+            bool repaint=dirty || !Visible || Bounds!=target || digits!=face.Digits ||
+                caption!=label || tone!=face.Tone || fontSize!=size;
+            digits=face.Digits; caption=label; tone=face.Tone; fontSize=size;
+            dirty=false;
+            bool interactive=hover || dragging;
+            int classic=interactive ? 100 : SlideMap.Alpha(face,o,placement.Fade && label=="");
+            var style=o.SplitAlpha ? Appearance.Select(o,face,background,placement.Overlap,interactive,label!="")
+                : new Appearance(classic,classic);
+            style=style.Arrive(now-arrived,o.SoftArrival && !interactive && label=="");
+            if (layered)
             {
-                digits = face.Digits; caption = label; tone = face.Tone; fontSize = size;
-                dirty = false;
-                Invalidate();
+                if (repaint || !style.Equals(lastStyle))
+                {
+                    if (Size!=target.Size) Size=target.Size;
+                    if (DrawLayer(target,style))
+                    {
+                        lastStyle=style;
+                        if (!Visible) Show();
+                        return;
+                    }
+                    // A driver or remote desktop may reject per-pixel alpha. Create a
+                    // fresh handle for the original uniform-opacity rendering path.
+                    layered=false;
+                    paintedFrame=null;
+                    RecreateHandle();
+                    UpdateRegion();
+                    repaint=true;
+                }
+                else return;
             }
-            double target = hover || dragging ? 1 : SlideMap.Alpha(face,o,placement.Fade && label=="")/100.0;
-            if (!Visible) { Opacity = target; Show(); }
-            else if (Math.Abs(Opacity-target) > .005)
-                Opacity += Math.Max(-.22, Math.Min(.22, target-Opacity));
+            if (Bounds!=target) Bounds=target;
+            if (repaint) Invalidate();
+            Opacity=classic/100.0;
+            if (!Visible) Show();
+        }
+
+        bool DrawLayer(Rectangle target,Appearance style)
+        {
+            using (var mask=new Bitmap(target.Width,target.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            {
+                using (var g=Graphics.FromImage(mask))
+                {
+                    g.Clear(Color.Black);
+                    PaintFace(g,Color.White);
+                }
+                var frame=style.Compose(LocalEdges.Pixels(mask),mask.Width,mask.Height,InkColor());
+                if (!LayerWindow.Draw(Handle,target,frame)) return false;
+                paintedFrame=frame;
+                paintedSize=mask.Size;
+                return true;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            dirty=true;
         }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            dirty=true;
+            if (!layered) UpdateRegion();
+        }
+
+        void UpdateRegion()
+        {
             if (Width < 16 || Height < 16) return;
             using (var path = new GraphicsPath())
             {
@@ -144,14 +219,14 @@ namespace TalkTimer
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (digits==null || Width<=0 || Height<=0) return;
+            if (layered || digits==null || Width<=0 || Height<=0) return;
             // Use the exact same rendered pixels for display and for rejecting our own strokes.
             using (var image=new Bitmap(Width,Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
             {
                 using (var g=Graphics.FromImage(image))
                 {
                     g.Clear(BackColor);
-                    PaintFace(g);
+                    PaintFace(g,InkColor());
                 }
                 paintedFrame=LocalEdges.Pixels(image);
                 paintedSize=image.Size;
@@ -159,10 +234,14 @@ namespace TalkTimer
             }
         }
 
-        void PaintFace(Graphics g)
+        Color InkColor()
         {
-            Color ink = tone == Tone.Normal ? Color.White : tone == Tone.Warning ? Color.FromArgb(255,207,92) :
+            return tone == Tone.Normal ? Color.White : tone == Tone.Warning ? Color.FromArgb(255,207,92) :
                 tone == Tone.Over ? Color.FromArgb(255,150,104) : Color.FromArgb(255,100,107);
+        }
+
+        void PaintFace(Graphics g, Color ink)
+        {
             int band = caption == "" ? 0 : Height/4;
             float px = Math.Min(fontSize, Math.Min((Height-band)*.88f, Width*1.54f/digits.Length));
             const TextFormatFlags align = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |

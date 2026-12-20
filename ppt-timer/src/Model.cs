@@ -16,6 +16,17 @@ namespace TalkTimer
         public Target Target;
         public Avoidance Avoid = Avoidance.Move;
         public int FadeOpacity = 18;
+        public bool SplitAlpha=true, SoftArrival=true, ReturnHome=true;
+        public int Panel=30, Ink=55, MinPanel=5, MinInk=25;
+        public bool LayerDefaultsSet;
+        public void UpgradeDisplay()
+        {
+            if (LayerDefaultsSet) return;
+            // Keep non-default global alpha choices when importing a 1.2 profile.
+            if (Opacity!=40) { Panel=Math.Max(1,Opacity*3/4); Ink=Math.Min(100,Opacity+15); }
+            if (FadeOpacity!=18) { MinPanel=Math.Max(1,FadeOpacity/3); MinInk=Math.Min(Ink,FadeOpacity+7); }
+            LayerDefaultsSet=true;
+        }
         public string Device = "";
         public double X = .97, Y = .05;
         public Options Copy() { return (Options)MemberwiseClone(); }

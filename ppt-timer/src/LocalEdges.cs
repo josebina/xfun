@@ -11,7 +11,7 @@ namespace TalkTimer
     {
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point pt);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
-        internal static SlideMap Read(IntPtr slide,IntPtr overlay,Rectangle area,Rectangle home,Rectangle timer,double opacity,int[] frame)
+        internal static SlideMap Read(IntPtr slide,IntPtr overlay,Rectangle area,Rectangle home,Rectangle timer,double opacity,int[] frame,bool layered)
         {
             if (slide==IntPtr.Zero) return null;
             int radius=SlideMap.Radius(home,area);
@@ -34,7 +34,7 @@ namespace TalkTimer
             {
                 using (var g=Graphics.FromImage(image))
                     g.CopyFromScreen(roi.Location,Point.Empty,roi.Size,CopyPixelOperation.SourceCopy);
-                return Analyze(Pixels(image),roi,timer,opacity,frame);
+                return Analyze(Pixels(image),roi,timer,opacity,frame,layered);
             }
         }
 
@@ -69,10 +69,46 @@ namespace TalkTimer
             return Math.Sign(residual);
         }
 
-        internal static SlideMap Analyze(int[] pixels,Rectangle roi,Rectangle timer,double opacity,int[] frame=null)
+        static int Unblend(int light,int own)
+        {
+            int remaining=255-(int)((uint)own>>24);
+            if (remaining<22) return -1;
+            return Math.Max(0,Math.Min(255,(light-Light(own))*255/remaining));
+        }
+        static int LayerStroke(int left,int right,int[] frame,int index)
+        {
+            if (Math.Abs(right-left)<15) return 0;
+            int a=Unblend(left,frame[index-2]), b=Unblend(right,frame[index]);
+            if (a<0 || b<0 || Math.Abs(b-a)<32) return 0;
+            return Math.Sign(b-a);
+        }
+
+        internal static SlideMap Analyze(int[] pixels,Rectangle roi,Rectangle timer,double opacity,int[] frame=null,bool layered=false)
         {
             var map=new SlideMap(roi,roi.Width,roi.Height);
             if (frame!=null && frame.Length!=timer.Width*timer.Height) frame=null;
+            var stats=map.Background=new BackgroundStats(roi);
+            for (int y=2;y<roi.Height;y+=5)
+            for (int x=2;x<roi.Width;x+=5)
+            {
+                int value=Light(pixels[y*roi.Width+x]);
+                int tx=roi.Left+x-timer.Left, ty=roi.Top+y-timer.Top;
+                if (tx>=0 && tx<timer.Width && ty>=0 && ty<timer.Height)
+                {
+                    if (frame==null) continue;
+                    int own=frame[ty*timer.Width+tx];
+                    if (layered)
+                    {
+                        // Ignore text and antialiasing when estimating the slide's brightness.
+                        if (((uint)own>>24)>200) continue;
+                        value=Unblend(value,own);
+                    }
+                    else if (opacity<.85)
+                        value=Math.Max(0,Math.Min(255,(int)((value-opacity*Light(own))/(1-opacity))));
+                    else continue;
+                }
+                if (value>=0) stats.Add(x,y,value);
+            }
             const int tile=12;
             int columns=(roi.Width+tile-1)/tile;
             int[] rows=new int[columns];
@@ -92,9 +128,12 @@ namespace TalkTimer
                         int tx=roi.Left+x-timer.Left;
                         bool inside=timerRow && tx>=0 && tx<timer.Width;
                         if (timerRow && (Math.Abs(tx)<margin || Math.Abs(tx-timer.Width)<margin)) continue;
-                        int delta=Light(pixels[line+x])-Light(pixels[line+x-2]);
-                        int edge=inside ? Stroke(delta,frame,ty*timer.Width+tx,opacity)
-                                        : (Math.Abs(delta)>=34 ? Math.Sign(delta) : 0);
+                        int right=Light(pixels[line+x]), left=Light(pixels[line+x-2]);
+                        int delta=right-left;
+                        int edge;
+                        if (!inside) edge=Math.Abs(delta)>=34 ? Math.Sign(delta) : 0;
+                        else if (layered && frame!=null) edge=LayerStroke(left,right,frame,ty*timer.Width+tx);
+                        else edge=Stroke(delta,frame,ty*timer.Width+tx,opacity);
                         if (edge==0) continue;
                         // Match both sides of a stroke even across tile boundaries.
                         // One straight border or a smooth gradient does not qualify.

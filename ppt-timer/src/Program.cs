@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 [assembly: System.Reflection.AssemblyProduct("演讲计时器")]
 [assembly: System.Reflection.AssemblyDescription("PowerPoint 演讲计时器")]
 
@@ -78,6 +78,7 @@ namespace TalkTimer
         Program(bool setup)
         {
             book = store.Read();
+            Opt.UpgradeDisplay();
             checkpoint = book.SavedAt;
             Opt.Hidden=false; // Hiding is temporary, even when upgrading from a hidden v1.0 window.
             if (setup)
@@ -257,6 +258,7 @@ namespace TalkTimer
             string status=!auto ? "自动识别已关闭" : state.Source+
                 (state.Source=="窗口识别" ? Probe.Error : "")+
                 (onSlide ? views.Any(v=>v.Visible && v.Scanning) ? " · 局部画面检测" : map==null ? " · 无文字坐标，淡显" : " · 避让区域 "+map.Text.Count : "");
+            if (Opt.SplitAlpha && views.Any(v=>v.Visible && !v.UsingLayers)) status+=" · 已回退整体透明度";
             if (detectionStatus.Text!=status) detectionStatus.Text=status;
             Face face=Face.At(active ? t.Remaining(now) : Opt.Duration*1000L,Opt);
             string label=standby ? "待命 · 双击设置" : !active ? "" : t.Pending ? "右键选择续计或重置" :

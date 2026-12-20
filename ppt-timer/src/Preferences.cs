@@ -24,7 +24,7 @@ namespace TalkTimer
         void Row(string text, Control c)
         {
             int row = page.RowCount++;
-            page.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute,41));
             page.Controls.Add(new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left },0,row);
             c.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             page.Controls.Add(c,1,row);
@@ -57,7 +57,7 @@ namespace TalkTimer
             Font = new Font("Microsoft YaHei UI",10);
             AutoScaleDimensions = new SizeF(96,96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(520,442);
+            ClientSize = new Size(568,502);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -94,6 +94,8 @@ namespace TalkTimer
             Number("水平位置（%）",(int)Math.Round(o.X*100),0,100,v=>o.X=v/100.0);
             Number("垂直位置（%）",(int)Math.Round(o.Y*100),0,100,v=>o.Y=v/100.0);
             Number("常规不透明度（%）",o.Opacity,10,100,v=>o.Opacity=v);
+            Choice("放映时避让文字",new[]{"就近移位，没空位则淡显","只降低不透明度","关闭"},(int)o.Avoid,i=>o.Avoid=(Avoidance)i);
+            Number("遮挡时不透明度（%）",o.FadeOpacity,5,100,v=>o.FadeOpacity=v);
             Tab("提醒");
             Number("间隔（分钟，0 关闭）",o.Interval/60,0,120,v=>o.Interval=v*60);
             Number("高亮持续（秒）",o.Pulse,0,59,v=>o.Pulse=v);

@@ -29,7 +29,10 @@ namespace TalkTimer
 
         bool dragging, hover, dirty = true;
         Point grab;
-        Rectangle area;
+        Rectangle area, lastHome, lastArea, placement;
+        SlideMap lastMap;
+        Avoidance lastMode;
+        bool fade;
         string digits, caption;
         int fontSize;
         Tone tone;
@@ -65,15 +68,24 @@ namespace TalkTimer
             MouseWheel += (s,e) => Zoom(Math.Sign(e.Delta));
         }
 
-        public void Display(Rectangle bounds, Options o, Face face, string label)
+        public void Display(Rectangle bounds, Options o, Face face, string label, bool protect, SlideMap map)
         {
             area = bounds;
             if (!Visible) Location = area.Location;
-            double scale = GetDpiForWindow(Handle) / 96.0;
+            double scale;
+            try { scale=GetDpiForWindow(Handle)/96.0; }
+            catch (EntryPointNotFoundException) { using (Graphics g=CreateGraphics()) scale=g.DpiX/96.0; }
             int w = Math.Min(area.Width, (int)(o.Width*scale));
             int h = Math.Min(area.Height, (int)(w*.46));
-            if (!dragging)
-                Bounds = new Rectangle(area.Left+(int)((area.Width-w)*o.X), area.Top+(int)((area.Height-h)*o.Y),w,h);
+            var home=new Rectangle(area.Left+(int)((area.Width-w)*o.X),area.Top+(int)((area.Height-h)*o.Y),w,h);
+            Avoidance mode=protect ? o.Avoid : Avoidance.Off;
+            if (lastHome!=home || lastArea!=area || lastMap!=map || lastMode!=mode)
+            {
+                lastHome=home; lastArea=area; lastMap=map; lastMode=mode;
+                fade=mode!=Avoidance.Off && map==null;
+                placement=map==null ? home : map.Place(home,area,mode,out fade);
+            }
+            if (!dragging && Bounds!=placement) Bounds=placement;
             int size = (int)(o.Font * scale);
             if (dirty || digits != face.Digits || caption != label || tone != face.Tone || fontSize != size)
             {
@@ -81,7 +93,7 @@ namespace TalkTimer
                 dirty = false;
                 Invalidate();
             }
-            double target = hover || dragging ? 1 : face.Alpha/100.0;
+            double target = hover || dragging ? 1 : SlideMap.Alpha(face,o,fade && label=="")/100.0;
             if (!Visible) { Opacity = target; Show(); }
             else if (Math.Abs(Opacity-target) > .005)
                 Opacity += Math.Max(-.22, Math.Min(.22, target-Opacity));

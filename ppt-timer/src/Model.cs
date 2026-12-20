@@ -14,6 +14,8 @@ namespace TalkTimer
         public bool PauseAway, Chime, HoldZero, Hidden, Login;
         public bool Auto = true, Standby = true;
         public Target Target;
+        public Avoidance Avoid = Avoidance.Move;
+        public int FadeOpacity = 18;
         public string Device = "";
         public double X = .97, Y = .05;
         public Options Copy() { return (Options)MemberwiseClone(); }
@@ -159,6 +161,7 @@ namespace TalkTimer
     {
         public string Digits;
         public int Alpha;
+        public bool Pulse;
         public Tone Tone;
         public static Face At(long ms, Options o)
         {
@@ -169,7 +172,7 @@ namespace TalkTimer
             long period = o.Interval * 1000L;
             bool pulse = period > 0 && ms > 0 && (period - ms % period) % period < o.Pulse * 1000L;
             return new Face {
-                Tone = tone, Alpha = pulse || tone != Tone.Normal ? 100 : o.Opacity,
+                Tone = tone, Pulse = pulse, Alpha = pulse || tone != Tone.Normal ? 100 : o.Opacity,
                 Digits = (over ? "+" : "") + (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00")
             };
         }

@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly: System.Reflection.AssemblyProduct("演讲计时器")]
 [assembly: System.Reflection.AssemblyDescription("PowerPoint 演讲计时器")]
 
@@ -19,16 +19,21 @@ namespace TalkTimer
         static extern bool SetProcessDpiAwarenessContext(IntPtr context);
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             bool first;
             using (var singleton = new Mutex(true, @"Local\Xfun.TalkTimer.v1", out first))
             {
-                if (!first) return;
-                SetProcessDpiAwarenessContext(new IntPtr(-4));
+                bool setup=args.Contains("--enable-startup");
+                if (!first)
+                {
+                    if (setup) MessageBox.Show("计时器已在运行。请先从托盘退出旧程序，再运行启用脚本。","演讲计时器");
+                    return;
+                }
+                try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using (var app = new Program()) Application.Run(app);
+                using (var app = new Program(setup)) Application.Run(app);
             }
         }
 
@@ -45,7 +50,10 @@ namespace TalkTimer
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval=100 };
         volatile bool auto;
         volatile Snapshot latest;
-        volatile bool sampled;
+        readonly Detection detector=new Detection();
+        long nextProbe, officeSeen;
+        Snapshot previousOffice;
+        ToolStripItem detectionStatus;
         Snapshot state = new Snapshot();
         bool recovering = true, busy, editing, writeError;
         long nextSave, nextRaise, checkpoint;
@@ -53,13 +61,36 @@ namespace TalkTimer
         string showDevice = "";
         ToolStripItem heading, start, pause, stop, hide, settings;
 
-        Program()
+        static bool SetLogin(bool enable)
+        {
+            try
+            {
+                using (var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                {
+                    if (enable) run.SetValue("XfunTalkTimer","\""+Application.ExecutablePath+"\"");
+                    else run.DeleteValue("XfunTalkTimer",false);
+                }
+                return true;
+            }
+            catch (Exception ex) { Debug.WriteLine(ex); return false; }
+        }
+
+        Program(bool setup)
         {
             book = store.Read();
             checkpoint = book.SavedAt;
+            Opt.Hidden=false; // Hiding is temporary, even when upgrading from a hidden v1.0 window.
+            if (setup)
+            {
+                Opt.Auto=Opt.Standby=true;
+                Opt.Login=SetLogin(true);
+                Save();
+            }
             auto = Opt.Auto;
             heading = menu.Items.Add("演讲计时器");
             heading.Enabled = false;
+            detectionStatus=menu.Items.Add("等待 PowerPoint");
+            detectionStatus.Enabled=false;
             menu.Items.Add(new ToolStripSeparator());
             start = menu.Items.Add("开始",null,delegate { Begin(); });
             pause = menu.Items.Add("暂停",null,delegate {
@@ -102,7 +133,11 @@ namespace TalkTimer
             tray.DoubleClick += delegate { Edit(); };
             tray.Text="演讲计时器 · 双击设置";
             tray.Visible=true;
-            Probe.Start(s=>{ latest=s; sampled=true; },()=>auto);
+            if (setup)
+                tray.ShowBalloonTip(4000,"演讲计时器",writeError ? "无法保存设置" : Opt.Login ?
+                    "已启用登录启动和自动识别，打开 PPT 即可待命。" : "自动识别已开启，但登录启动设置失败。",ToolTipIcon.Info);
+            Probe.ReadText=Opt.Avoid!=Avoidance.Off;
+            Probe.Start(s=>latest=s,()=>auto);
             timer.Tick += delegate { Tick(); };
             timer.Start();
         }
@@ -125,24 +160,18 @@ namespace TalkTimer
                 if (dialog.ShowDialog()==DialogResult.OK)
                 {
                     Options o=dialog.Value;
-                    if (o.Login!=Opt.Login)
+                    if ((o.Login || o.Login!=Opt.Login) && !SetLogin(o.Login))
                     {
-                        try
-                        {
-                            using (var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
-                            {
-                                if (o.Login) run.SetValue("XfunTalkTimer","\""+Application.ExecutablePath+"\"");
-                                else run.DeleteValue("XfunTalkTimer",false);
-                            }
-                        }
-                        catch (Exception) { o.Login=Opt.Login; tray.ShowBalloonTip(3000,"演讲计时器","无法更改登录启动项",ToolTipIcon.Warning); }
+                        o.Login=Opt.Login;
+                        tray.ShowBalloonTip(3000,"演讲计时器","无法更改登录启动项",ToolTipIcon.Warning);
                     }
                     book.Settings=o;
+                    Probe.ReadText=Opt.Avoid!=Avoidance.Off;
                     if (auto!=o.Auto)
                     {
                         auto=o.Auto; busy=false;
                         state=new Snapshot();
-                        latest=null; sampled=false;
+                        latest=null; previousOffice=null;
                         if (!auto)
                         {
                             book.Talks.RemoveAll(t=>t.Key!=Book.Manual);
@@ -171,15 +200,21 @@ namespace TalkTimer
         void Tick()
         {
             long now=Now;
-            if (!menu.Visible && auto && sampled)
+            // The native path must keep working even when a COM call is blocked by Office.
+            if (!menu.Visible && auto && now>=nextProbe)
             {
-                Snapshot s=latest;
-                busy=s==null;
-                if (s!=null && s!=state)
+                nextProbe=now+400;
+                Snapshot office=latest;
+                if (office!=previousOffice) { officeSeen=now; previousOffice=office; }
+                if (now-officeSeen>1500) office=null;
+                WindowInfo[] windows=Windows.Read();
+                busy=office==null && windows.Length==0 && state.Shows.Count>0 && now-officeSeen<1600;
+                if (!busy)
                 {
+                    string previous=book.Focus;
+                    Snapshot s=detector.Merge(book,windows,office);
                     bool changed = recovering || !s.Shows.SequenceEqual(state.Shows);
                     if (recovering) { book.Recover(now,s.Shows); recovering=false; }
-                    string previous=book.Focus;
                     state=s;
                     book.Observe(now,s.Editor,s.Shows,s.Preferred);
                     if (!state.Devices.TryGetValue(book.Focus,out showDevice)) showDevice="";
@@ -214,6 +249,13 @@ namespace TalkTimer
                 auto && busy ? "等待 PowerPoint 响应" : Opt.Hidden ? "已隐藏" : active ? "本轮计时" :
                 auto ? "自动识别" : "手动模式");
             if (tray.Text!=tip) tray.Text=tip;
+            SlideMap map;
+            state.Maps.TryGetValue(book.Focus,out map);
+            bool onSlide=active && t.InShow && Opt.Avoid!=Avoidance.Off;
+            string status=!auto ? "自动识别已关闭" : state.Source+
+                (state.Source=="窗口识别" ? Probe.Error : "")+
+                (onSlide ? map==null ? " · 无文字坐标，淡显" : " · 避让区域 "+map.Text.Count : "");
+            if (detectionStatus.Text!=status) detectionStatus.Text=status;
             Face face=Face.At(active ? t.Remaining(now) : Opt.Duration*1000L,Opt);
             string label=standby ? "待命 · 双击设置" : !active ? "" : t.Pending ? "右键选择续计或重置" :
                 t.Paused || t.AutoPaused ? "已暂停" : face.Tone==Tone.Due ? "时间到" :
@@ -225,7 +267,8 @@ namespace TalkTimer
                 Screen screen=i>=outputs.Length ? null : screens.FirstOrDefault(x=>x.DeviceName==outputs[i]);
                 Overlay v=views[i];
                 if (!visible || screen==null) { if (v.Visible) v.Hide(); continue; }
-                v.Display(screen.WorkingArea,Opt,face,label);
+                bool protect=onSlide && (screen.DeviceName==showDevice || (showDevice=="" && Opt.Target==Target.Show));
+                v.Display(screen.WorkingArea,Opt,face,label,protect,map);
                 if (raise && !editing && !menu.Visible) v.Raise();
             }
         }

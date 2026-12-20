@@ -1,3 +1,4 @@
+using System.Drawing;
 using System;
 using System.IO;
 using System.Diagnostics;
@@ -16,8 +17,83 @@ class Tests
 
     const string A = @"C:\a\Talk.pptx", B = @"C:\b\Talk.pptx";
     static string[] Empty = new string[0], Show = { A };
+    static void NewCases()
+    {
+        var book=new Book();
+        var d=new Detection();
+        var edit=new WindowInfo { Handle=10, Pid=200, Title="Talk.pptx - PowerPoint", Front=true };
+        var show=new WindowInfo { Handle=11, Pid=200, Title="PowerPoint 幻灯片放映 - [Talk.pptx]", Show=true, Device="screen", Front=true };
+        var s=d.Merge(book,new[]{edit},null);
+        book.Observe(100,s.Editor,s.Shows,s.Preferred);
+        Check(book.Focus!="" && book.Current==null,"standby without COM");
+        string temp=book.Focus;
+        s=d.Merge(book,new[]{show,edit},new Snapshot());
+        book.Observe(200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current!=null && book.Focus==temp && s.Devices[temp]=="screen","native start before COM registration");
+        var t=book.Current;
+        var com=new Snapshot();
+        com.Shows.Add(A);
+        com.Handles[A]=11;
+        s=d.Merge(book,new[]{show,edit},com);
+        book.Observe(1200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current==t && t.Key==A && t.Remaining(1200)==599000,"COM late binding preserves time");
+        s=d.Merge(book,new[]{show,edit},null);
+        book.Observe(2200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current==t && book.Talks.Count==1 && t.InShow,"COM outage retains native identity");
+        s=d.Merge(book,new[]{edit},null);
+        book.Observe(3200,s.Editor,s.Shows,s.Preferred);
+        Check(!t.InShow && book.Current==t,"native Esc");
+        show.Handle=12;
+        s=d.Merge(book,new[]{show,edit},null);
+        book.Observe(4200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current==t && t.Remaining(4200)==596000,"native reentry new HWND");
+        var next=new WindowInfo { Handle=13, Pid=200, Title="第二场.pptx - PowerPoint" };
+        var other=new WindowInfo { Handle=14, Pid=200, Title="PowerPoint Slide Show - [第二场.pptx]", Show=true, Front=true };
+        s=d.Merge(book,new[]{edit,next,other},null);
+        book.Observe(5200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current!=t && book.Focus.Contains("第二场"),"native switch speakers");
+        other.Title="PowerPoint Slide Show - [Talk.pptx]";
+        s=d.Merge(book,new[]{edit,next,other},null);
+        book.Observe(6200,s.Editor,s.Shows,s.Preferred);
+        Check(book.Current==t,"new title on reused native HWND");
+        Check(WindowInfo.Matches(A,"Talk [只读] - PowerPoint"),"read-only editor caption");
+        var area=new Rectangle(-1920,0,1920,1080);
+        var home=new Rectangle(-300,0,218,100);
+        var map=new SlideMap(area,960,540);
+        bool fade;
+        Check(map.Place(home,area,Avoidance.Move,out fade)==home && !fade,"uncovered stays at home");
+        map.Add(830,10,85,28);
+        var moved=map.Place(home,area,Avoidance.Move,out fade);
+        Check(moved!=home && !fade && area.Contains(moved) && !moved.IntersectsWith(map.Text[0]),"nearest clear space negative monitor");
+        Check(map.Place(home,area,Avoidance.Fade,out fade)==home && fade,"fade only");
+        Check(map.Place(home,area,Avoidance.Off,out fade)==home && !fade,"avoidance disabled");
+        map.Add(0,0,960,540);
+        Check(map.Place(home,area,Avoidance.Move,out fade)==home && fade,"no nearby room");
+        var o=book.Settings;
+        Check(SlideMap.Alpha(Face.At(174000,o),o,true)==18 && SlideMap.Alpha(Face.At(10000,o),o,true)==100 &&
+            SlideMap.Alpha(Face.At(180000,o),o,true)==100,"fade preserves urgent and minute alerts");
+        o.Opacity=100;
+        Check(SlideMap.Alpha(Face.At(180000,o),o,true)==100 && SlideMap.Alpha(Face.At(176000,o),o,true)==18,"100 percent normal vs minute");
+        using (var probe=new Probe())
+        {
+            var sample=new SlideMap(new Rectangle(0,0,1920,1080),960,540);
+            var frame=new { HasText=-1, TextRange=new { BoundLeft=150, BoundTop=40, BoundWidth=100, BoundHeight=20 } };
+            probe.Shape(sample,new { Visible=-1, Type=17, HasTextFrame=-1, TextFrame=frame, Rotation=0 });
+            Check(sample.Text.Count==1 && sample.Text[0]==new Rectangle(294,74,212,52),"PowerPoint text range model");
+            probe.Shape(sample,new { Visible=0 });
+            probe.Shape(sample,new { Visible=-1, Type=17, HasTextFrame=-1, TextFrame=new { HasText=0 } });
+            Check(sample.Text.Count==1,"empty and invisible shapes ignored");
+            probe.Shape(sample,new { Visible=-1, Type=19, Left=10, Top=20, Width=90, Height=30 });
+            Check(sample.Text.Count==2 && sample.Text[1].Width==192,"table bounds");
+        }
+        var narrow=new SlideMap(area,720,540);
+        narrow.Add(0,0,720,540);
+        Check(narrow.Text[0].Left==-1686 && narrow.Text[0].Right==-234,"4:3 pillarbox");
+        Check(narrow.Place(new Rectangle(-1920,0,200,100),area,Avoidance.Move,out fade).Left==-1920 && !fade,"empty margin stays clear");
+    }
     static void Main()
     {
+        NewCases();
         foreach (bool pause in new[] { false, true })
         {
             var b = new Book();

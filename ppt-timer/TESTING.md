@@ -3,18 +3,24 @@
 ## 选型和实现
 
 - 采用 C# 5、.NET Framework 4.8 WinForms、Win32、COM 后期绑定。与 VSTO 相比无需在 Office 中注册加载项，可以独立运行。与纯窗口标题检测相比，PowerPoint 对象模型能区分不同目录的同名文件。WinForms 可以直接控制窗口样式，复用系统运行库。未使用 Office PIA、VBA、网络请求或外部服务。
-- src/PowerPoint.cs 在独立 STA 线程约每 600 ms 读取一次已有 PowerPoint 实例，优先通过 ROT 访问，辅以原生对象模型入口。依据 [SlideShowWindows](https://learn.microsoft.com/office/vba/api/powerpoint.application.slideshowwindows) 和 [SlideShowWindow.Presentation](https://learn.microsoft.com/office/vba/api/powerpoint.slideshowwindow.presentation) 定位文件，编辑阶段用 [ActivePresentation](https://learn.microsoft.com/office/vba/api/powerpoint.application.activepresentation)。不主动创建 Office 实例。忙碌时跳过失败采样，避免把 COM 错误当作退出。一次只跟踪一个可连接的 PowerPoint 应用实例。多场放映优先前台窗口，再取活动文稿或上次焦点。非当前文件独立保留计时，只有当前一轮触发声音。
+- src/PowerPoint.cs 在独立 STA 线程约每 450 ms 读取一次已有 PowerPoint 实例，优先通过 ROT 访问，辅以原生对象模型入口。依据 [SlideShowWindows](https://learn.microsoft.com/office/vba/api/powerpoint.application.slideshowwindows) 和 [SlideShowWindow.Presentation](https://learn.microsoft.com/office/vba/api/powerpoint.slideshowwindow.presentation) 定位文件，编辑阶段用 [ActivePresentation](https://learn.microsoft.com/office/vba/api/powerpoint.application.activepresentation)。不主动创建 Office 实例。Office 忙碌时独立采用 Windows 的窗口信息。一次只跟踪一个可连接的 PowerPoint 应用实例。多场放映优先前台窗口，再取活动文稿或上次焦点。非当前文件独立保留计时，只有当前一轮触发声音。
 - src/Model.cs 处理每个文件的进入、离开、手动暂停、自动暂停、待选择、结束锁定和归零提醒。保留最多 16 个非当前、非放映 PPT 会话及当前会话。记录已用毫秒与计时锚点，运行时使用 Stopwatch，不按刷新次数扣秒。跨进程恢复依赖 UTC 时间，手动改系统时间会影响重启恢复。状态变化时写文件，放映中约每 10 秒另存检查点，临时文件替换并保留上版。若程序离线时放映消失，使用最后检查点估计退出时刻。离线期间退出又进入无法精确还原。
 - src/Program.cs 使用用户登录会话内的命名互斥体、托盘、计时调度和屏幕选择。src/Overlay.cs 使用 WS_EX_NOACTIVATE、WM_MOUSEACTIVATE、SWP_NOACTIVATE 和置顶窗口，不安装键盘钩子。约每 100 ms 刷新，按 [PerMonitorV2](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms) 和屏幕工作区换算位置。按窗口句柄定位，必要时按 screenClass 或坐标估算。src/Preferences.cs 管理本地设置，登录启动使用当前用户 Run 键。
 
+## 1.1.0 自动触发和避让
+
+- src/Windows.cs 约每 400 至 600 ms 独立枚举可见窗口，核对 POWERPNT 进程、PPTFrameClass、screenClass 或 PPTSlideShowWindowClass。Office 连接超过 1.5 秒未更新时也可按窗口工作。src/Detection.cs 在 Office 连接后将临时标识关联到文稿路径，保留正在进行的会话。仅窗口识别依赖标题和句柄，无法保证同名文件、跨进程重启或特殊窗口化放映的识别。旧版未连接时完全依赖 COM，无法从截图单独确定现场失败的具体原因。
+- src/Placement.cs 将当前页 TextRange 边界按比例映射到放映客户区，考虑黑边和负坐标，添加 6 像素间距，在原点附近进行有限网格搜索。布局按页面和客户区缓存，约 12 秒后重读。超出 200 个对象或采样预算约 850 ms 时退回常规淡显，个别不支持的对象可能跳过。无 OCR，母版和特殊动画不保证避让。
+- Windows 10/11 与 Office 2019 及以上回归重点：在退出旧进程后运行 EnableAutoStart.cmd，注销登录后打开本地 PPT，不点击计时器，确认待命和 F5 启动。再试先开 PPT 后启动程序。观察右键菜单识别来源。把窗口放到右上角，用标题占右上角、空白、密集文字三页循环放映，核对移位、回位和淡显，切到第二份 PPT 重复测试。上述实机步骤待验证。
+
 ## 已验证
 
-Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
+Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。1.1 版在 Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
 
-tests/Tests.cs 共 43 项断言通过。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
+tests/Tests.cs 共 64 项断言通过，新增模拟窗口标题、Office 延迟绑定、中断、切换报告、文本边界、遮挡淡显和屏幕坐标等测试。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
 
 - 600 秒演讲在第 180 秒退出、190 秒重进，连续模式剩 410 秒，暂停模式剩 420 秒。
-- 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 713 ms，强制回收后托管堆增量约 21 KB。阻塞约 3.1 秒后对比 UTC 差 0 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。
+- 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 887 ms，强制回收后托管堆增量约 71 KB。阻塞约 3.1 秒后对比 UTC 差 1 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。
 
 ## Windows 与 Office 待验收
 
@@ -31,8 +37,8 @@ tests/Tests.cs 共 43 项断言通过。使用模拟放映快照，覆盖待命�
 |拖动、缩放、隐藏、重启、任务管理器结束进程后重开，验证登录启动|设置保留，隐藏期间继续计时，恢复检查点，无重复实例|
 |连续放映 8 小时并与外部秒表对照，每小时记录 CPU、工作集、句柄与 GDI 对象数|检查累计偏差、内存或句柄持续增长及 Office 退出后有无残留进程|
 
-已知边界包括 Office 注册延迟、不同权限、受保护视图、多个独立 Office 进程、未保存或改名文件、非常短的退出再进入、其他置顶软件和特殊全屏环境。采样与 Office 响应会影响起止识别精度。演讲者屏由显示器布局推断，无法保证识别所有会议室布线。首版未签名。
+已知边界包括 Office 注册延迟、不同权限、受保护视图、多个独立 Office 进程、未保存或改名文件、非常短的退出再进入、其他置顶软件和特殊全屏环境。采样与 Office 响应会影响起止识别精度。演讲者屏由显示器布局推断，无法保证识别所有会议室布线。本版未签名。
 
 ## 维护和构建
 
-Windows 11 在项目目录执行 build.cmd，调用系统 .NET Framework C# 编译器，先跑测试再输出 bin\TalkTimer.exe 和配置文件。Linux 可用 Mono 6.12（mcs、mono、System.Windows.Forms、System.Drawing）执行 sh build-mono.sh。测试不要求安装 Office。发布时将 EXE、同名 .config、README.md 和 TESTING.md 放入 ZIP，排除 Tests.exe、用户设置及 PPT。升级时同步修改程序集版本、文档与标签，保留 XML 字段兼容性并测试旧版数据。新演示软件可将自身状态转换为 Snapshot，时间规则和界面独立于 Office 接口。
+Windows 11 在项目目录执行 build.cmd，调用系统 .NET Framework C# 编译器，先跑测试再输出 bin\TalkTimer.exe 和配置文件。Linux 可用 Mono 6.12（mcs、mono、System.Windows.Forms、System.Drawing）执行 sh build-mono.sh。测试不要求安装 Office。发布时将 EXE、同名 .config、README.md、TESTING.md 和 EnableAutoStart.cmd 放入 ZIP，排除 Tests.exe、用户设置及 PPT。升级时同步修改程序集版本、文档与标签，保留 XML 字段兼容性并测试旧版数据。新演示软件可将自身状态转换为 Snapshot，时间规则和界面独立于 Office 接口。

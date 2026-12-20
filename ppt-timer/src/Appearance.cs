@@ -78,13 +78,6 @@ namespace TalkTimer
             }
             return new Appearance(panel,digits,bg==BackgroundKind.Light && panel<=20);
         }
-        public Appearance Arrive(long elapsed,bool soften)
-        {
-            if (!soften || elapsed>=300 || elapsed<0 || Digits==100) return this;
-            double fraction=.4+.6*elapsed/300;
-            return new Appearance((int)Math.Round(Panel*fraction),(int)Math.Round(Digits*fraction),DarkInk);
-        }
-
         // Build premultiplied BGRA directly from a grayscale text coverage mask.
         public int[] Compose(int[] mask,int width,int height,Color ink)
         {

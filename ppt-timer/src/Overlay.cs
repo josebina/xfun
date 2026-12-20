@@ -31,14 +31,15 @@ namespace TalkTimer
         bool layered=true;
         public bool UsingLayers { get { return layered; } }
         Appearance lastStyle;
-        BackgroundKind background;
-        long arrived=-10000;
+        Point? ignoredPointer;
+        Point dragStart;
+        bool pin;
+        Talk lastTalk;
         Point grab;
         Rectangle area, lastHome, lastArea;
-        SlideMap lastMap, visual;
-        long nextScan, lastVisual;
-        IntPtr lastSlide;
-        public bool Scanning { get { return visual!=null; } }
+        long nextScan;
+        public bool Scanning { get; private set; }
+        public bool Locked { get { return placement.Locked; } }
         Avoidance lastMode;
         readonly PlacementHistory placement=new PlacementHistory();
         string digits, caption;
@@ -60,10 +61,11 @@ namespace TalkTimer
             BackColor = Color.FromArgb(17, 24, 35);
             ContextMenuStrip = menu;
             Cursor = Cursors.SizeAll;
-            MouseEnter += delegate { hover = true; };
-            MouseLeave += delegate { hover = false; };
-            MouseDown += (s,e) => { if (e.Button == MouseButtons.Left) { dragging = Capture = true; grab = e.Location; } };
+            MouseEnter += delegate { hover = ignoredPointer!=Cursor.Position; };
+            MouseLeave += delegate { hover=false; ignoredPointer=null; };
+            MouseDown += (s,e) => { if (e.Button == MouseButtons.Left) { dragStart=Location; dragging = Capture = true; grab = e.Location; } };
             MouseMove += delegate {
+                if (ignoredPointer!=Cursor.Position) { ignoredPointer=null; hover=true; }
                 if (dragging) Location = new Point(
                     Math.Max(area.Left, Math.Min(area.Right-Width, Cursor.Position.X-grab.X)),
                     Math.Max(area.Top, Math.Min(area.Bottom-Height, Cursor.Position.Y-grab.Y)));
@@ -72,55 +74,64 @@ namespace TalkTimer
             MouseCaptureChanged += delegate {
                 if (!dragging || Capture) return;
                 dragging = false;
+                if (dragStart==Location) return;
+                pin=true;
                 Moved((Left-area.Left)/(double)Math.Max(1,area.Width-Width),
                       (Top-area.Top)/(double)Math.Max(1,area.Height-Height));
             };
             MouseWheel += (s,e) => Zoom(Math.Sign(e.Delta));
         }
 
-        public void Display(Rectangle bounds, Options o, Face face, string label, bool protect, SlideMap map, IntPtr slide, long now, bool idle)
+        public void Recheck()
         {
-            area = bounds;
-            if (!Visible) Location = area.Location;
+            placement.Rearm();
+            nextScan=0;
+            Scanning=false;
+        }
+
+        public void Display(Rectangle bounds, Options o, Face face, string label, bool protect, SlideMap map,
+                            IntPtr slide, Talk talk, SlideMarker marker, long now, bool idle)
+        {
+            area=bounds;
+            if (!Visible) Location=area.Location;
             double scale;
             try { scale=GetDpiForWindow(Handle)/96.0; }
             catch (EntryPointNotFoundException) { using (Graphics g=CreateGraphics()) scale=g.DpiX/96.0; }
-            int w = Math.Min(area.Width, (int)(o.Width*scale));
-            int h = Math.Min(area.Height, (int)(w*.46));
+            int w=Math.Min(area.Width,(int)(o.Width*scale));
+            int h=Math.Min(area.Height,(int)(w*.46));
             var home=new Rectangle(area.Left+(int)((area.Width-w)*o.X),area.Top+(int)((area.Height-h)*o.Y),w,h);
             Avoidance mode=protect ? o.Avoid : Avoidance.Off;
-            bool reset=lastHome!=home || lastArea!=area || lastMode!=mode || lastSlide!=slide;
-            bool fresh=false;
-            bool scan=protect && o.LocalScan && slide!=IntPtr.Zero;
-            bool changed=reset || lastMap!=map || (!scan && visual!=null);
-            if (reset) { nextScan=0; visual=null; }
-            if (!scan) visual=null;
-            if (!scan && protect && idle && !dragging && !hover && now>=nextScan)
+            // A window handle can disappear and return on the very same slide.
+            bool reset=lastHome!=home || lastArea!=area || lastMode!=mode || lastTalk!=talk || pin;
+            if (reset)
+            {
+                lastHome=home; lastArea=area; lastMode=mode; lastTalk=talk;
+                placement.Start(home,marker,pin);
+                pin=false;
+                nextScan=0;
+                Scanning=false;
+            }
+            else if (placement.Observe(marker))
+            {
+                nextScan=0;
+                Scanning=false;
+            }
+            if (protect && !placement.Locked && idle && !dragging && !hover && now>=nextScan)
             {
                 nextScan=now+600;
-                fresh=changed=true;
-            }
-            if (scan && idle && !dragging && !hover && now>=nextScan)
-            {
-                nextScan=now+600;
-                try
+                SlideMap visual=null;
+                if (o.LocalScan && slide!=IntPtr.Zero)
                 {
-                    var result=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity,
-                        Visible && paintedSize==ClientSize ? paintedFrame : null,layered);
-                    if (result!=null) { visual=result; lastVisual=now; changed=true; fresh=true; }
+                    try
+                    {
+                        visual=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity,
+                            Visible && paintedSize==ClientSize ? paintedFrame : null,layered);
+                    }
+                    catch (System.ComponentModel.Win32Exception) { }
+                    catch (ExternalException) { }
+                    catch (ArgumentException) { }
                 }
-                catch (System.ComponentModel.Win32Exception) { }
-                catch (ExternalException) { }
-                catch (ArgumentException) { }
-                if (!fresh && now-lastVisual>=1800)
-                {
-                    visual=null;
-                    changed=fresh=true;
-                }
-            }
-            if (changed && (reset || (idle && !dragging && !hover)))
-            {
-                lastHome=home; lastArea=area; lastMap=map; lastMode=mode; lastSlide=slide;
+                Scanning=visual!=null;
                 SlideMap combined=map;
                 if (visual!=null)
                 {
@@ -128,13 +139,9 @@ namespace TalkTimer
                     if (map!=null) combined.Text.AddRange(map.Text);
                     combined.Text.AddRange(visual.Text);
                 }
-                Rectangle previous=placement.Current;
-                placement.Update(home,area,combined,mode,reset,fresh,now,o.ReturnHome);
-                if (!reset && previous!=placement.Current && Visible && !dragging)
-                    arrived=now;
-                else if (reset) arrived=-10000;
-                background=visual==null ? BackgroundKind.Normal :
-                    visual.Background.At(placement.Current,background);
+                var before=placement.Current;
+                placement.Update(home,area,combined,mode,true,o.ReturnHome,visual==null ? null : visual.Background);
+                if (before!=placement.Current) ignoredPointer=Cursor.Position;
             }
             Rectangle target=dragging ? Bounds : placement.Current;
             int size=(int)(o.Font*scale);
@@ -144,9 +151,8 @@ namespace TalkTimer
             dirty=false;
             bool interactive=hover || dragging;
             int classic=interactive ? 100 : SlideMap.Alpha(face,o,placement.Fade && label=="");
-            var style=o.SplitAlpha ? Appearance.Select(o,face,background,placement.Overlap,interactive,label!="")
+            var style=o.SplitAlpha ? Appearance.Select(o,face,placement.Background,placement.Overlap,interactive,label!="")
                 : new Appearance(classic,classic);
-            style=style.Arrive(now-arrived,o.SoftArrival && !interactive && label=="");
             if (layered)
             {
                 if (repaint || !style.Equals(lastStyle))

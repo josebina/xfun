@@ -233,23 +233,28 @@ class Tests
         Check(blank.Clear(home),"timer strokes alone don't cause movement");
         var hit=Banner(home,1656,true,.40,true,0);
         var h=new PlacementHistory();
-        h.Update(home,screen,hit,Avoidance.Move,true,true,0,true);
-        Check(h.Current==home && h.Fade,"first hit dims in place");
-        h.Update(home,screen,hit,Avoidance.Move,false,true,600,true);
+        h.Start(home,new SlideMarker { Id=100 },false);
+        h.Update(home,screen,hit,Avoidance.Move,true,true);
+        Check(h.Current==home && !h.Fade,"first hit holds brightness");
+        h.Update(home,screen,hit,Avoidance.Move,true,true);
         var safe=h.Current;
-        h.Update(home,screen,blank,Avoidance.Move,false,true,1200,true);
-        h.Update(home,screen,blank,Avoidance.Move,false,false,1400,true);
+        h.Update(home,screen,blank,Avoidance.Move,true,true);
+        h.Update(home,screen,blank,Avoidance.Move,false,true);
         Check(h.Current==safe && safe!=home,"one clear sample does not bounce");
-        h.Update(home,screen,Banner(safe,1656,true,.40,true,7),Avoidance.Move,false,true,1800,true);
+        h.Update(home,screen,Banner(safe,1656,true,.40,true,7),Avoidance.Move,true,true);
         Check(h.Current==safe,"new digits after moving keep clear position");
-        h.Update(home,screen,blank,Avoidance.Move,false,true,2400,true);
-        h.Update(home,screen,blank,Avoidance.Move,false,true,3000,true);
-        Check(h.Current==safe,"two samples still hold the safe location");
-        h.Update(home,screen,blank,Avoidance.Move,false,true,3600,true);
-        Check(h.Current==home,"three clear samples restore home");
-        h.Update(home,screen,hit,Avoidance.Fade,true,true,4200,true);
+        for (int i=0;i<5;i++) h.Update(home,screen,blank,Avoidance.Move,true,true);
+        Check(h.Current==safe,"same slide stays put even after long blank");
+        h.Observe(new SlideMarker { Id=101 });
+        h.Update(home,screen,blank,Avoidance.Move,true,true);
+        h.Update(home,screen,blank,Avoidance.Move,true,true);
+        Check(h.Current==home,"return home only on a new slide");
+        h.Start(home,new SlideMarker(),false);
+        h.Update(home,screen,hit,Avoidance.Fade,true,true);
+        h.Update(home,screen,hit,Avoidance.Fade,true,true);
         Check(h.Current==home && h.Fade,"fade only still works on green");
-        h.Update(home,screen,hit,Avoidance.Off,true,true,4800,true);
+        h.Start(home,new SlideMarker(),false);
+        h.Update(home,screen,hit,Avoidance.Off,true,true);
         Check(h.Current==home && !h.Fade,"disabled mode restores home");
         var ruled=new int[96*64];
         for(int i=0;i<ruled.Length;i++) ruled[i]=i%96<50 ? 0x78923d : 0xffffff;
@@ -274,12 +279,10 @@ class Tests
         Check(hover.Panel==100 && hover.Digits==100,"hover restores full contrast");
         foreach (int ms in new[]{120000,60000,10000,0,-4000})
         {
-            var alert=Appearance.Select(o,Face.At(ms,o),BackgroundKind.Dark,1,false,false).Arrive(0,true);
+            var alert=Appearance.Select(o,Face.At(ms,o),BackgroundKind.Dark,1,false,false);
             Check(alert.Digits==100 && alert.Panel==(ms==120000?60:ms==60000?70:85),"alert priority "+ms);
         }
-        Check(basic.Arrive(0,true).Digits==22 && basic.Arrive(100,true).Digits==33 &&
-            basic.Arrive(200,true).Digits==44 && basic.Arrive(300,true).Digits==55,"short fade-in");
-        Check(basic.Arrive(0,false).Digits==55,"instant switch");
+        Check(basic.Equals(Appearance.Select(o,normal,BackgroundKind.Normal,0,false,false)),"no entry animation");
         var home=new Rectangle(0,0,100,60);
         var area=new Rectangle(0,0,260,60);
         var mask=new int[home.Width*home.Height];
@@ -308,8 +311,9 @@ class Tests
         map.Text.Add(new Rectangle(0,0,172,60));
         map.Text.Add(new Rectangle(232,0,28,60));
         var h=new PlacementHistory();
-        h.Update(home,area,map,Avoidance.Move,true,true,0,true);
-        h.Update(home,area,map,Avoidance.Move,false,true,600,true);
+        h.Start(home,new SlideMarker{Id=1},false);
+        h.Update(home,area,map,Avoidance.Move,true,true);
+        h.Update(home,area,map,Avoidance.Move,true,true);
         Check(h.Current.Left>0 && h.Overlap<.8 && h.Fade,"least obstructed position without empty space");
         var duplicated=new SlideMap(area,260,60);
         duplicated.Text.Add(new Rectangle(0,0,40,60));
@@ -317,30 +321,113 @@ class Tests
         Check(Math.Abs(duplicated.Coverage(home,home,area)-.60)<.001,"overlapping observations counted once");
         var slight=new SlideMap(area,260,60);
         slight.Text.Add(new Rectangle(0,0,252,60));
-        h.Update(home,area,slight,Avoidance.Move,true,true,0,true);
-        h.Update(home,area,slight,Avoidance.Move,false,true,600,true);
+        h.Start(home,new SlideMarker{Id=1},false);
+        h.Update(home,area,slight,Avoidance.Move,true,true);
+        h.Update(home,area,slight,Avoidance.Move,true,true);
         Check(h.Current==home && h.Fade,"reject marginal move");
-        h.Update(home,area,duplicated,Avoidance.Move,true,true,0,true);
-        h.Update(home,area,duplicated,Avoidance.Move,false,true,600,true);
+        h.Start(home,new SlideMarker{Id=1},false);
+        h.Update(home,area,duplicated,Avoidance.Move,true,true);
+        h.Update(home,area,duplicated,Avoidance.Move,true,true);
         Rectangle moved=h.Current;
         var empty=new SlideMap(area,260,60);
-        for (int i=1;i<=6;i++) h.Update(home,area,empty,Avoidance.Move,false,true,600+600*i,false);
+        h.Observe(new SlideMarker{Id=2});
+        for (int i=1;i<=6;i++) h.Update(home,area,empty,Avoidance.Move,true,false);
         Check(moved!=home && h.Current==moved,"safe spot can remain after slide changes");
         var swap=new SlideMap(area,260,60);
         swap.Text.Add(new Rectangle(100,0,160,60));
-        h.Update(home,area,duplicated,Avoidance.Move,true,true,0,true);
-        h.Update(home,area,duplicated,Avoidance.Move,false,true,600,true);
-        h.Update(home,area,swap,Avoidance.Move,false,true,1200,true);
-        h.Update(home,area,swap,Avoidance.Move,false,true,1800,true);
-        Check(h.Current==moved && h.Fade,"movement cooldown dims instead");
-        h.Update(home,area,swap,Avoidance.Move,false,true,3000,true);
-        Check(h.Current==home,"move after cooldown");
+        h.Update(home,area,swap,Avoidance.Move,true,true);
+        h.Update(home,area,swap,Avoidance.Move,true,true);
+        Check(h.Current==home && h.Locked,"new obstruction after flip permits one move");
+        h.Update(home,area,duplicated,Avoidance.Move,true,true);
+        h.Update(home,area,duplicated,Avoidance.Move,true,true);
+        Check(h.Current==home && !h.Fade,"no second move or brightness change");
         o.Opacity=60; o.FadeOpacity=12; o.UpgradeDisplay();
         Check(o.Panel==45 && o.Ink==75 && o.MinPanel==4 && o.MinInk==19,"transfer earlier custom opacity");
     }
 
+    static void StablePageCases()
+    {
+        var area=new Rectangle(0,0,400,120);
+        var home=new Rectangle(0,0,120,60);
+        var hit=new SlideMap(area,400,120);
+        hit.Text.Add(new Rectangle(0,0,76,120));
+        var empty=new SlideMap(area,400,120);
+        var dense=new SlideMap(area,400,120);
+        dense.Text.Add(area);
+        var dark=new BackgroundStats(area);
+        var light=new BackgroundStats(area);
+        for(int x=0;x<400;x+=4)
+        for(int y=0;y<120;y+=4)
+        {
+            dark.Add(x,y,30);
+            light.Add(x,y,240);
+        }
+        var page=new SlideMarker {Id=301};
+        var next=new SlideMarker {Id=302};
+        var h=new PlacementHistory();
+        h.Start(home,page,false);
+        h.Update(home,area,hit,Avoidance.Move,true,true,light);
+        Check(!h.Locked && h.Current==home && !h.Fade,"confirmation keeps previous appearance");
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        var first=h.Current;
+        Check(h.Locked && first!=home && h.Background==BackgroundKind.Dark,"first avoidance commits one position and background");
+        var o=new Options();
+        var normal=Face.At(125000,o);
+        Check(!Face.At(600000,o,600).Pulse && !Face.At(599300,o,600).Pulse &&
+            !Face.At(597001,o,600).Pulse,"no initial minute flash on first avoidance");
+        Check(Face.At(540000,o,600).Pulse && Face.At(600000,o,601).Pulse,"real minute crossing still highlights");
+        var style=Appearance.Select(o,normal,h.Background,h.Overlap,false,false);
+        bool stable=true;
+        for (int i=0;i<300;i++)
+        {
+            var sample=new SlideMap(area,400,120);
+            if (i%2==0) sample.Text.Add(first);
+            if (i%3==0) sample.Text.Add(area);
+            stable &= !h.Observe(i%5==0 ? new SlideMarker() : page);
+            h.Update(home,area,i%7==0 ? null : sample,Avoidance.Move,true,true,i%2==0 ? dark : light);
+            stable &= h.Current==first && h.Locked &&
+                Appearance.Select(o,normal,h.Background,h.Overlap,false,false).Equals(style);
+        }
+        Check(stable,"300 same-slide samples, changing backgrounds, cache replacement and missing COM");
+        Check(h.Observe(next) && !h.Locked && h.Current==first,"slide change rearms without jumping home");
+        h.Update(home,area,empty,Avoidance.Move,true,true,light);
+        h.Update(home,area,empty,Avoidance.Move,true,true,light);
+        Check(h.Current==home && h.Locked,"new page returns only once");
+        for(int i=0;i<10;i++) h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        Check(h.Current==home && h.Background==BackgroundKind.Light,"animation after return cannot move again");
+        Check(h.Observe(page),"revisiting earlier slide rearms");
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        Check(h.Locked && h.Current==first,"revisited page avoids again");
+        h.Rearm();
+        Check(!h.Locked && h.Current==first,"manual recheck never jumps through home");
+        h.Update(home,area,dense,Avoidance.Move,true,true,light);
+        h.Update(home,area,dense,Avoidance.Move,true,true,light);
+        h.Update(home,area,empty,Avoidance.Move,true,true,dark);
+        Check(h.Locked && h.Current==first && h.Fade && h.Background==BackgroundKind.Light,"no space fixes dim level");
+        h.Start(home,page,true);
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        Check(h.Locked && h.Current==home && h.Observe(next),"manual drag pins until next slide");
+        h.Start(home,new SlideMarker(),false);
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        h.Update(home,area,hit,Avoidance.Move,true,true,dark);
+        Check(!h.Observe(page) && h.Locked,"late page identification does not unlock");
+        Check(!h.Observe(new SlideMarker{Position=5}) && !h.Observe(page) && h.Locked,"intermittent ID fallback does not unlock");
+        h.Start(home,new SlideMarker{Position=5},true);
+        Check(h.Observe(new SlideMarker{Position=6}),"show position fallback detects navigation");
+        using (var probe=new Probe())
+        {
+            object slide;
+            var known=probe.ReadPage(new {View=new { Slide=new { SlideID=9 }, CurrentShowPosition=8 }},out slide);
+            Check(known.Id==9 && known.Position==0 && slide!=null,"extract slide ID independently of geometry");
+            var alt=probe.ReadPage(new {View=new { CurrentShowPosition=8 }},out slide);
+            Check(alt.Position==8 && alt.Id==0 && slide==null,"protected position without a slide object");
+        }
+    }
     static void Main()
     {
+        StablePageCases();
         QuietCases();
         BannerCases();
         ProtectedCases();
@@ -426,7 +513,12 @@ class Tests
         var storage=new Storage(path);
         storage.Write(x,15000);
         storage.Write(x,16000);
+        string profile=Path.Combine(path,"timer.xml");
+        File.WriteAllText(profile,File.ReadAllText(profile).Replace("<ReturnHome>true</ReturnHome>",
+            "<SoftArrival>true</SoftArrival><ReturnHome>false</ReturnHome>"));
         Book restored=storage.Read();
+        Check(!restored.Settings.ReturnHome && restored.SavedAt==16000 && restored.Current.Key==A,
+            "1.3.0 profile ignores obsolete animation but retains preferences and session");
         restored.Recover(25000,Show);
         Check(restored.Current.Remaining(25000)==580000 && restored.Settings.Opacity==66,"restart during show");
         restored.Settings.PauseAway=true;

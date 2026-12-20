@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.1.0")]
 [assembly: System.Reflection.AssemblyProduct("演讲计时器")]
 [assembly: System.Reflection.AssemblyDescription("PowerPoint 演讲计时器")]
 
@@ -59,7 +59,7 @@ namespace TalkTimer
         long nextSave, nextRaise, checkpoint;
         Screen[] screens = Screen.AllScreens;
         string showDevice = "";
-        ToolStripItem heading, start, pause, stop, hide, settings;
+        ToolStripItem heading, start, pause, stop, hide, settings, recheck;
 
         static bool SetLogin(bool enable)
         {
@@ -103,6 +103,9 @@ namespace TalkTimer
             });
             stop = menu.Items.Add("结束本轮",null,delegate { book.End(); Save(); });
             menu.Items.Add(new ToolStripSeparator());
+            recheck=menu.Items.Add("重新避让本页",null,delegate {
+                foreach (var view in views) view.Recheck();
+            });
             hide = menu.Items.Add("隐藏",null,delegate { Opt.Hidden = !Opt.Hidden; Save(); });
             settings = menu.Items.Add("设置…",null,delegate { Edit(); });
             menu.Items.Add("退出程序（保留进度）",null,delegate { ExitThread(); });
@@ -116,6 +119,7 @@ namespace TalkTimer
                 pause.Visible = stop.Visible = running;
                 if (running) pause.Text = t.Pending ? "恢复上一轮" : t.Paused || t.AutoPaused ? "继续" : "暂停";
                 hide.Text = Opt.Hidden ? "显示悬浮窗" : "隐藏悬浮窗";
+                recheck.Visible=running && t.InShow && Opt.Avoid!=Avoidance.Off;
                 settings.Enabled = !editing;
             };
             for (int i=0;i<views.Length;i++)
@@ -166,6 +170,8 @@ namespace TalkTimer
                         o.Login=Opt.Login;
                         tray.ShowBalloonTip(3000,"演讲计时器","无法更改登录启动项",ToolTipIcon.Warning);
                     }
+                    if (o.LocalScan!=Opt.LocalScan || o.ReturnHome!=Opt.ReturnHome)
+                        foreach (var v in views) v.Recheck();
                     book.Settings=o;
                     Probe.ReadText=Opt.Avoid!=Avoidance.Off;
                     if (auto!=o.Auto)
@@ -253,14 +259,19 @@ namespace TalkTimer
             SlideMap map;
             state.Maps.TryGetValue(book.Focus,out map);
             bool onSlide=active && t.InShow && Opt.Avoid!=Avoidance.Off;
+            SlideMarker marker;
+            state.Pages.TryGetValue(book.Focus,out marker);
             long slide;
             state.Handles.TryGetValue(book.Focus,out slide);
             string status=!auto ? "自动识别已关闭" : state.Source+
                 (state.Source=="窗口识别" ? Probe.Error : "")+
-                (onSlide ? views.Any(v=>v.Visible && v.Scanning) ? " · 局部画面检测" : map==null ? " · 无文字坐标，淡显" : " · 避让区域 "+map.Text.Count : "");
+                (onSlide ? views.Any(v=>v.Visible && v.Locked) ? " · 本页已固定" :
+                views.Any(v=>v.Visible && v.Scanning) ? " · 局部画面检测" :
+                map==null ? " · 等待布局" : " · 避让区域 "+map.Text.Count : "");
+            if (onSlide && !marker.Known) status+=" · 未读到页码";
             if (Opt.SplitAlpha && views.Any(v=>v.Visible && !v.UsingLayers)) status+=" · 已回退整体透明度";
             if (detectionStatus.Text!=status) detectionStatus.Text=status;
-            Face face=Face.At(active ? t.Remaining(now) : Opt.Duration*1000L,Opt);
+            Face face=Face.At(active ? t.Remaining(now) : Opt.Duration*1000L,Opt,active ? t.Duration : Opt.Duration);
             string label=standby ? "待命 · 双击设置" : !active ? "" : t.Pending ? "右键选择续计或重置" :
                 t.Paused || t.AutoPaused ? "已暂停" : face.Tone==Tone.Due ? "时间到" :
                 face.Tone==Tone.Over ? "超时" : "";
@@ -272,7 +283,7 @@ namespace TalkTimer
                 Overlay v=views[i];
                 if (!visible || screen==null) { if (v.Visible) v.Hide(); continue; }
                 bool protect=onSlide && (screen.DeviceName==showDevice || (showDevice=="" && Opt.Target==Target.Show));
-                v.Display(screen.WorkingArea,Opt,face,label,protect,map,new IntPtr(slide),now,!editing && !menu.Visible);
+                v.Display(screen.WorkingArea,Opt,face,label,protect,map,new IntPtr(slide),t,marker,now,!editing && !menu.Visible);
                 if (raise && !editing && !menu.Visible) v.Raise();
             }
         }

@@ -71,54 +71,101 @@ namespace TalkTimer
         }
     }
 
+    // SlideID is stable through builds, media playback, and COM cache refreshes.
+    // Only compare like identifiers. Gaining or losing COM access isn't a page turn.
+    internal struct SlideMarker
+    {
+        public int Id, Position;
+        public bool Known { get { return Id>0 || Position>0; } }
+        public bool Observe(SlideMarker next)
+        {
+            if (!next.Known) return false;
+            bool changed=Id>0 && next.Id>0 ? Id!=next.Id :
+                Position>0 && next.Position>0 && Id==0 && Position!=next.Position;
+            if (Id>0 && next.Id==0) return false;
+            this=next;
+            return changed;
+        }
+    }
+
     internal sealed class PlacementHistory
     {
-        long lastMove;
-        int clearSamples, blockedSamples;
+        int clearSamples,blockedSamples;
+        bool sampled;
+        SlideMarker page;
+        public bool Locked { get; private set; }
         public Rectangle Current { get; private set; }
         public double Overlap { get; private set; }
+        public BackgroundKind Background { get; private set; }
         public bool Fade { get { return Overlap>0; } }
 
-        public void Update(Rectangle home, Rectangle area, SlideMap map, Avoidance mode, bool reset,
-                           bool fresh, long now, bool returnHome)
+        // Re-arm in place. Do not bounce through home before selecting a destination.
+        public void Rearm()
         {
-            if (reset || mode!=Avoidance.Move)
+            Locked=sampled=false;
+            blockedSamples=clearSamples=0;
+        }
+        public bool Observe(SlideMarker marker)
+        {
+            if (!page.Observe(marker)) return false;
+            Rearm();
+            return true;
+        }
+        public void Start(Rectangle home,SlideMarker marker,bool manual)
+        {
+            Rearm();
+            page=marker;
+            Current=home;
+            Background=BackgroundKind.Normal;
+            Overlap=0;
+            Locked=manual;
+        }
+
+        void Commit(Rectangle target,double overlap,BackgroundStats stats,bool locked)
+        {
+            Current=target;
+            Overlap=overlap;
+            Background=stats==null ? BackgroundKind.Normal : stats.At(target,BackgroundKind.Normal);
+            sampled=true;
+            Locked=locked;
+        }
+
+        public void Update(Rectangle home,Rectangle area,SlideMap map,Avoidance mode,
+                           bool fresh,bool returnHome,BackgroundStats stats=null)
+        {
+            if (Locked || !fresh || mode==Avoidance.Off) return;
+            if (map==null)
             {
-                Current=home;
-                lastMove=now-2400;
-                blockedSamples=clearSamples=0;
-            }
-            if (map==null || mode==Avoidance.Off)
-            {
-                Overlap=mode==Avoidance.Off ? 0 : 1;
-                blockedSamples=clearSamples=0;
+                clearSamples=blockedSamples=0;
                 return;
             }
-
-            Overlap=map.Coverage(Current,home,area);
-            if (mode!=Avoidance.Move) return;
-            if (Overlap==0)
+            // Do not change brightness while waiting for confirmation. Commit
+            // destination, background and overlap together, once per slide visit.
+            if (map.Clear(Current))
             {
                 blockedSamples=0;
-                if (Current==home || !returnHome || !map.Clear(home)) { clearSamples=0; return; }
-                if (!fresh || ++clearSamples<3 || now-lastMove<2400) return;
-                Current=home;
+                if (++clearSamples<2) return;
+                if (mode==Avoidance.Move && Current!=home && returnHome && map.Clear(home))
+                    Commit(home,0,stats,true);
+                else if (!sampled)
+                    Commit(Current,0,stats,false);
+                return;
             }
-            else
+            clearSamples=0;
+            if (++blockedSamples<2) return;
+            double overlap=map.Coverage(Current,home,area);
+            if (mode==Avoidance.Move)
             {
-                clearSamples=0;
-                // While verifying a possible obstruction keep the timer still and dim.
-                if (!fresh || ++blockedSamples<2 || now-lastMove<2400) return;
                 bool partial;
-                var next=map.Place(home,area,mode,out partial);
-                if (next==Current) return;
+                Rectangle next=map.Place(home,area,mode,out partial);
                 double remaining=partial ? map.Coverage(next,home,area) : 0;
-                if (partial && Overlap-remaining<.08) return;
-                Current=next;
-                Overlap=remaining;
+                if (next!=Current && (!partial || overlap-remaining>=.08))
+                {
+                    Commit(next,remaining,stats,true);
+                    return;
+                }
             }
-            blockedSamples=clearSamples=0;
-            lastMove=now;
+            Commit(Current,overlap,stats,true);
         }
     }
 

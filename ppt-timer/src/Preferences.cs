@@ -95,8 +95,7 @@ namespace TalkTimer
             Number("垂直位置（%）",(int)Math.Round(o.Y*100),0,100,v=>o.Y=v/100.0);
             Tab("避让");
             Choice("放映时避让文字",new[]{"就近移位，没空位则淡显","只降低不透明度","关闭"},(int)o.Avoid,i=>o.Avoid=(Avoidance)i);
-            Choice("移位效果",new[]{"原地短暂淡入","直接切换（无动画）"},o.SoftArrival?0:1,i=>o.SoftArrival=i==0);
-            Check("原位置恢复空白后回位",o.ReturnHome,v=>o.ReturnHome=v);
+            Check("翻页后原位置空白则回位",o.ReturnHome,v=>o.ReturnHome=v);
             Check("本地检测放映画面边缘",o.LocalScan,v=>o.LocalScan=v);
             Tab("透明度");
             Check("底板与数字分层显示",o.SplitAlpha,v=>o.SplitAlpha=v);

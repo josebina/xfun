@@ -16,7 +16,7 @@ namespace TalkTimer
         public Target Target;
         public Avoidance Avoid = Avoidance.Move;
         public int FadeOpacity = 18;
-        public bool SplitAlpha=true, SoftArrival=true, ReturnHome=true;
+        public bool SplitAlpha=true, ReturnHome=true;
         public int Panel=30, Ink=55, MinPanel=5, MinInk=25;
         public bool LayerDefaultsSet;
         public void UpgradeDisplay()
@@ -174,7 +174,7 @@ namespace TalkTimer
         public int Alpha;
         public bool Pulse;
         public Tone Tone;
-        public static Face At(long ms, Options o)
+        public static Face At(long ms, Options o, int initialSeconds=0)
         {
             bool over = ms <= -1000 && !o.HoldZero;
             long seconds = over ? -ms / 1000 : Math.Max(0, (ms + 999) / 1000);
@@ -182,6 +182,10 @@ namespace TalkTimer
                 ms <= o.Critical * 1000L ? Tone.Critical : ms <= o.Warn * 1000L ? Tone.Warning : Tone.Normal;
             long period = o.Interval * 1000L;
             bool pulse = period > 0 && ms > 0 && (period - ms % period) % period < o.Pulse * 1000L;
+            // Starting at 10:00 is not a crossed minute. The initial three-second
+            // pulse would otherwise end just after the first avoidance decision.
+            if (pulse && initialSeconds>0 && initialSeconds*1000L%period==0 &&
+                ms>initialSeconds*1000L-o.Pulse*1000L) pulse=false;
             return new Face {
                 Tone = tone, Pulse = pulse, Alpha = pulse || tone != Tone.Normal ? 100 : o.Opacity,
                 Digits = (over ? "+" : "") + (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00")

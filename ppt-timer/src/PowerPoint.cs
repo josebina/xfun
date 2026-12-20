@@ -94,13 +94,12 @@ namespace TalkTimer
             }
             map.Add(Number(shape,"Left"),Number(shape,"Top"),Number(shape,"Width"),Number(shape,"Height"));
         }
-        SlideMap Layout(string key,object deck,object win,IntPtr hwnd)
+        SlideMap Layout(string key,object deck,object slide,int slideId,IntPtr hwnd)
         {
             Rectangle view=Windows.View(hwnd);
             if (view.Width<80 || view.Height<40) return null;
-            object slide=Get(Get(win,"View"),"Slide");
-            string id=key+"|"+Get(slide,"SlideID")+"|"+hwnd;
-            if (cached!=null && cacheKey==id && view==cached.View && clock.ElapsedMilliseconds-cachedAt<12000)
+            string id=key+"|"+slideId+"|"+hwnd;
+            if (slideId>0 && cached!=null && cacheKey==id && view==cached.View && clock.ElapsedMilliseconds-cachedAt<12000)
                 return cached;
             object setup=Get(deck,"PageSetup");
             var map=new SlideMap(view,Number(setup,"SlideWidth"),Number(setup,"SlideHeight"));
@@ -191,10 +190,25 @@ namespace TalkTimer
             return s;
         }
 
+        internal SlideMarker ReadPage(object win,out object slide)
+        {
+            object view=Try(win,"View");
+            slide=view==null ? null : Try(view,"Slide");
+            int id=slide==null ? 0 : Convert.ToInt32(Try(slide,"SlideID"));
+            int position=view==null || id>0 ? 0 : Convert.ToInt32(Try(view,"CurrentShowPosition"));
+            return new SlideMarker { Id=id,Position=position };
+        }
+
         void Register(Snapshot s,object deck,object win,IntPtr front,bool single)
         {
             string key = Key(deck);
             s.Shows.Add(key);
+            object slide=null;
+            if (ReadText)
+            {
+                try { s.Pages[key]=ReadPage(win,out slide); }
+                catch (Exception ex) { Debug.WriteLine(ex); }
+            }
             IntPtr hwnd = new IntPtr(Convert.ToInt32(Try(win, "HWND")));
             if (!IsWindow(hwnd) && single)
                 hwnd = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "screenClass", null);
@@ -202,9 +216,9 @@ namespace TalkTimer
             {
                 if (hwnd == front) s.Preferred = key;
                 s.Handles[key]=hwnd.ToInt64();
-                if (ReadText && (single || hwnd==front || s.Shows.Count==1))
+                if (slide!=null && s.Pages.ContainsKey(key) && (single || hwnd==front || s.Shows.Count==1))
                 {
-                    try { s.Maps[key]=Layout(key,deck,win,hwnd); }
+                    try { s.Maps[key]=Layout(key,deck,slide,s.Pages[key].Id,hwnd); }
                     catch (Exception ex) { Debug.WriteLine(ex); }
                 }
                 s.Devices[key] = Screen.FromHandle(hwnd).DeviceName;

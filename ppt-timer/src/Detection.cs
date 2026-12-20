@@ -11,6 +11,7 @@ namespace TalkTimer
         public string Editor = "", Preferred = "", Source = "等待 PowerPoint";
         public List<string> Shows = new List<string>();
         public Dictionary<string,string> Devices = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string,SlideMarker> Pages = new Dictionary<string,SlideMarker>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string,SlideMap> Maps = new Dictionary<string,SlideMap>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string,long> Handles = new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
     }

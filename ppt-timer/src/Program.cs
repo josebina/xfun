@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 [assembly: System.Reflection.AssemblyProduct("演讲计时器")]
 [assembly: System.Reflection.AssemblyDescription("PowerPoint 演讲计时器")]
 
@@ -207,7 +207,7 @@ namespace TalkTimer
                 Snapshot office=latest;
                 if (office!=previousOffice) { officeSeen=now; previousOffice=office; }
                 if (now-officeSeen>1500) office=null;
-                WindowInfo[] windows=Windows.Read();
+                WindowInfo[] windows=Windows.Read(detector.HasProtectedEditor || (office!=null && office.ProtectedActive));
                 busy=office==null && windows.Length==0 && state.Shows.Count>0 && now-officeSeen<1600;
                 if (!busy)
                 {
@@ -252,9 +252,11 @@ namespace TalkTimer
             SlideMap map;
             state.Maps.TryGetValue(book.Focus,out map);
             bool onSlide=active && t.InShow && Opt.Avoid!=Avoidance.Off;
+            long slide;
+            state.Handles.TryGetValue(book.Focus,out slide);
             string status=!auto ? "自动识别已关闭" : state.Source+
                 (state.Source=="窗口识别" ? Probe.Error : "")+
-                (onSlide ? map==null ? " · 无文字坐标，淡显" : " · 避让区域 "+map.Text.Count : "");
+                (onSlide ? views.Any(v=>v.Visible && v.Scanning) ? " · 局部画面检测" : map==null ? " · 无文字坐标，淡显" : " · 避让区域 "+map.Text.Count : "");
             if (detectionStatus.Text!=status) detectionStatus.Text=status;
             Face face=Face.At(active ? t.Remaining(now) : Opt.Duration*1000L,Opt);
             string label=standby ? "待命 · 双击设置" : !active ? "" : t.Pending ? "右键选择续计或重置" :
@@ -268,7 +270,7 @@ namespace TalkTimer
                 Overlay v=views[i];
                 if (!visible || screen==null) { if (v.Visible) v.Hide(); continue; }
                 bool protect=onSlide && (screen.DeviceName==showDevice || (showDevice=="" && Opt.Target==Target.Show));
-                v.Display(screen.WorkingArea,Opt,face,label,protect,map);
+                v.Display(screen.WorkingArea,Opt,face,label,protect,map,new IntPtr(slide),now,!editing && !menu.Visible);
                 if (raise && !editing && !menu.Visible) v.Raise();
             }
         }

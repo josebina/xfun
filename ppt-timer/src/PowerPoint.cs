@@ -104,17 +104,34 @@ namespace TalkTimer
                 return cached;
             object setup=Get(deck,"PageSetup");
             var map=new SlideMap(view,Number(setup,"SlideWidth"),Number(setup,"SlideHeight"));
-            object shapes=Get(slide,"Shapes");
-            int count=(int)Number(shapes,"Count");
             long start=clock.ElapsedMilliseconds;
-            for (int i=1;i<=count;i++)
-            {
-                if (clock.ElapsedMilliseconds-start>850 || i>200) return null;
-                try { Shape(map,Get(shapes,"Item",i)); }
-                catch (Exception ex) { Debug.WriteLine(ex); }
-            }
+            ReadLayer(map,slide,false,start);
+            var layout=Try(slide,"CustomLayout");
+            ReadLayer(map,layout,true,start);
+            if (Convert.ToString(Try(slide,"DisplayMasterShapes"))!="0" &&
+                (layout==null || Convert.ToString(Try(layout,"DisplayMasterShapes"))!="0"))
+                ReadLayer(map,Try(slide,"Master"),true,start);
             cacheKey=id; cachedAt=clock.ElapsedMilliseconds;
             return cached=map;
+        }
+        internal void ReadLayer(SlideMap map, object layer, bool inherited, long start)
+        {
+            if (layer==null) return;
+            object shapes=Try(layer,"Shapes");
+            if (shapes==null) return;
+            int count=Convert.ToInt32(Try(shapes,"Count"));
+            for (int i=1;i<=count;i++)
+            {
+                // Retain already measured text even when a complex page exceeds the budget.
+                if ((start>=0 && clock.ElapsedMilliseconds-start>850) || i>200) break;
+                try {
+                    var shape=Get(shapes,"Item",i);
+                    // Master placeholder prompts are not displayed on the slide.
+                    if (inherited && Number(shape,"Type")==14) continue;
+                    Shape(map,shape);
+                }
+                catch (Exception ex) { Debug.WriteLine(ex); }
+            }
         }
         string Key(object deck)
         {
@@ -129,41 +146,41 @@ namespace TalkTimer
             foreach (var p in processes) p.Dispose();
             if (processes.Length == 0) return s;
             object app = App();
-            object windows = Get(app, "SlideShowWindows");
-            int count = Convert.ToInt32(Get(windows, "Count"));
+            object windows = Try(app, "SlideShowWindows");
+            int count = windows==null ? 0 : Convert.ToInt32(Try(windows, "Count"));
             IntPtr front = Windows.GetForegroundWindow();
-            if (count==0 || !ReadText) cached=null;
+            object protectedView=Try(app,"ActiveProtectedViewWindow");
+            s.ProtectedActive=protectedView!=null;
+            object protectedDeck=protectedView==null ? null : Try(protectedView,"Presentation");
+            if (count==0)
+            {
+                // Protected decks can be absent from both Presentations and SlideShowWindows.
+                // Only query existing read-only objects. Never invoke Edit, Open or Run.
+                object collection=Try(app,"ProtectedViewWindows");
+                int n=collection==null ? 0 : Convert.ToInt32(Try(collection,"Count"));
+                for (int i=0;i<=n;i++)
+                {
+                    try {
+                        object deck=i==0 ? protectedDeck : Try(Get(collection,"Item",i),"Presentation");
+                        if (deck==null) continue;
+                        object win=Try(deck,"SlideShowWindow");
+                        if (win==null) continue;
+                        Register(s,deck,win,front,true);
+                        s.Source="受保护视图 · Office";
+                        break;
+                    }
+                    catch (Exception ex) { Debug.WriteLine(ex); }
+                }
+            }
+            if (s.Shows.Count+count==0 || !ReadText) cached=null;
             for (int i = 1; i <= count; i++)
             {
                 object win = Get(windows, "Item", i);
-                object deck=Get(win,"Presentation");
-                string key = Key(deck);
-                s.Shows.Add(key);
-                IntPtr hwnd = new IntPtr(Convert.ToInt32(Try(win, "HWND")));
-                if (!IsWindow(hwnd) && count == 1)
-                    hwnd = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "screenClass", null);
-                if (IsWindow(hwnd))
-                {
-                    if (hwnd == front) s.Preferred = key;
-                    s.Handles[key]=hwnd.ToInt64();
-                    if (ReadText && (count==1 || hwnd==front || i==1))
-                    {
-                        try { s.Maps[key]=Layout(key,deck,win,hwnd); }
-                        catch (Exception ex) { Debug.WriteLine(ex); }
-                    }
-                    s.Devices[key] = Screen.FromHandle(hwnd).DeviceName;
-                }
-                else
-                {
-                    object left = Try(win, "Left"), top = Try(win, "Top");
-                    if (left != null && top != null)
-                        s.Devices[key] = Screen.FromPoint(new Point((int)(Convert.ToDouble(left)*4/3)+5,
-                            (int)(Convert.ToDouble(top)*4/3)+5)).DeviceName;
-                }
+                Register(s,Get(win,"Presentation"),win,front,count==1);
             }
-            if (count != 1)
+            if (s.Shows.Count!=1)
             {
-                object deck = Try(app, "ActivePresentation");
+                object deck = protectedDeck ?? Try(app, "ActivePresentation");
                 if (deck == null) {
                     var decks=Try(app,"Presentations");
                     if (decks!=null && Number(decks,"Count")==1) deck=Get(decks,"Item",1);
@@ -172,6 +189,33 @@ namespace TalkTimer
                 if (s.Preferred == "") s.Preferred = s.Editor;
             }
             return s;
+        }
+
+        void Register(Snapshot s,object deck,object win,IntPtr front,bool single)
+        {
+            string key = Key(deck);
+            s.Shows.Add(key);
+            IntPtr hwnd = new IntPtr(Convert.ToInt32(Try(win, "HWND")));
+            if (!IsWindow(hwnd) && single)
+                hwnd = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "screenClass", null);
+            if (IsWindow(hwnd))
+            {
+                if (hwnd == front) s.Preferred = key;
+                s.Handles[key]=hwnd.ToInt64();
+                if (ReadText && (single || hwnd==front || s.Shows.Count==1))
+                {
+                    try { s.Maps[key]=Layout(key,deck,win,hwnd); }
+                    catch (Exception ex) { Debug.WriteLine(ex); }
+                }
+                s.Devices[key] = Screen.FromHandle(hwnd).DeviceName;
+            }
+            else
+            {
+                object left = Try(win, "Left"), top = Try(win, "Top");
+                if (left != null && top != null)
+                    s.Devices[key] = Screen.FromPoint(new Point((int)(Convert.ToDouble(left)*4/3)+5,
+                        (int)(Convert.ToDouble(top)*4/3)+5)).DeviceName;
+            }
         }
         public void Dispose()
         {

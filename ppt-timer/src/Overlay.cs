@@ -30,7 +30,10 @@ namespace TalkTimer
         bool dragging, hover, dirty = true;
         Point grab;
         Rectangle area, lastHome, lastArea, placement;
-        SlideMap lastMap;
+        SlideMap lastMap, visual;
+        long nextScan;
+        IntPtr lastSlide;
+        public bool Scanning { get { return visual!=null; } }
         Avoidance lastMode;
         bool fade;
         string digits, caption;
@@ -68,7 +71,7 @@ namespace TalkTimer
             MouseWheel += (s,e) => Zoom(Math.Sign(e.Delta));
         }
 
-        public void Display(Rectangle bounds, Options o, Face face, string label, bool protect, SlideMap map)
+        public void Display(Rectangle bounds, Options o, Face face, string label, bool protect, SlideMap map, IntPtr slide, long now, bool idle)
         {
             area = bounds;
             if (!Visible) Location = area.Location;
@@ -79,11 +82,36 @@ namespace TalkTimer
             int h = Math.Min(area.Height, (int)(w*.46));
             var home=new Rectangle(area.Left+(int)((area.Width-w)*o.X),area.Top+(int)((area.Height-h)*o.Y),w,h);
             Avoidance mode=protect ? o.Avoid : Avoidance.Off;
-            if (lastHome!=home || lastArea!=area || lastMap!=map || lastMode!=mode)
+            bool reset=lastHome!=home || lastArea!=area || lastMode!=mode || lastSlide!=slide;
+            bool scan=protect && o.LocalScan && slide!=IntPtr.Zero;
+            bool changed=reset || lastMap!=map || (!scan && visual!=null);
+            if (reset || !scan) { nextScan=0; visual=null; }
+            if (scan && idle && !dragging && !hover && now>=nextScan)
             {
-                lastHome=home; lastArea=area; lastMap=map; lastMode=mode;
-                fade=mode!=Avoidance.Off && map==null;
-                placement=map==null ? home : map.Place(home,area,mode,out fade);
+                nextScan=now+750;
+                try
+                {
+                    var result=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity);
+                    if (result!=null) { visual=result; changed=true; }
+                }
+                catch (System.ComponentModel.Win32Exception) { }
+                catch (ExternalException) { }
+                catch (ArgumentException) { }
+            }
+            if (changed)
+            {
+                lastHome=home; lastArea=area; lastMap=map; lastMode=mode; lastSlide=slide;
+                SlideMap combined=map;
+                if (visual!=null)
+                {
+                    combined=new SlideMap(area,area.Width,area.Height);
+                    if (map!=null) combined.Text.AddRange(map.Text);
+                    combined.Text.AddRange(visual.Text);
+                }
+                fade=mode!=Avoidance.Off && combined==null;
+                // Stay put if the original anchor is still obstructed and this position is clear.
+                if (reset || mode!=Avoidance.Move || combined==null || combined.Clear(home) || !combined.Clear(placement))
+                    placement=combined==null ? home : combined.Place(home,area,mode,out fade);
             }
             if (!dragging && Bounds!=placement) Bounds=placement;
             int size = (int)(o.Font * scale);

@@ -12,7 +12,7 @@ namespace TalkTimer
         public int Duration = 600, Opacity = 40, Interval = 60, Pulse = 3,
             Warn = 60, Critical = 10, Limit = 120, Width = 218, Font = 46;
         public bool PauseAway, Chime, HoldZero, Hidden, Login;
-        public bool Auto = true, Standby = true;
+        public bool Auto = true, Standby = true, LocalScan = true;
         public Target Target;
         public Avoidance Avoid = Avoidance.Move;
         public int FadeOpacity = 18;

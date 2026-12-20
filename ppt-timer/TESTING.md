@@ -7,20 +7,27 @@
 - src/Model.cs 处理每个文件的进入、离开、手动暂停、自动暂停、待选择、结束锁定和归零提醒。保留最多 16 个非当前、非放映 PPT 会话及当前会话。记录已用毫秒与计时锚点，运行时使用 Stopwatch，不按刷新次数扣秒。跨进程恢复依赖 UTC 时间，手动改系统时间会影响重启恢复。状态变化时写文件，放映中约每 10 秒另存检查点，临时文件替换并保留上版。若程序离线时放映消失，使用最后检查点估计退出时刻。离线期间退出又进入无法精确还原。
 - src/Program.cs 使用用户登录会话内的命名互斥体、托盘、计时调度和屏幕选择。src/Overlay.cs 使用 WS_EX_NOACTIVATE、WM_MOUSEACTIVATE、SWP_NOACTIVATE 和置顶窗口，不安装键盘钩子。约每 100 ms 刷新，按 [PerMonitorV2](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms) 和屏幕工作区换算位置。按窗口句柄定位，必要时按 screenClass 或坐标估算。src/Preferences.cs 管理本地设置，登录启动使用当前用户 Run 键。
 
-## 1.1.0 自动触发和避让
+## 1.2.0 受保护视图和页眉避让
+
+- 检查 [ProtectedViewWindow.Presentation](https://learn.microsoft.com/office/vba/api/powerpoint.protectedviewwindow.presentation) 及 [Presentation.SlideShowWindow](https://learn.microsoft.com/office/vba/api/powerpoint.presentation.slideshowwindow)。Windows 路径按 POWERPNT 进程 ID 检查顶层和嵌套放映窗口，结合全屏客户区、标题和上次受保护文稿。仅读取当前状态，不启用编辑。不监听键盘。特殊宿主、全屏工具窗口、多份同名文稿及 Office 策略仍可能导致误判。
+- 补充读取 CustomLayout 与 Master 中非占位的文本。LocalEdges.cs 对已知放映客户区内原位置附近做可见像素采样，检查覆盖窗口、连续高对比度笔画与悬浮窗自身透明度。局部图像只在内存中分析，不持久化。独立开关默认开启。用户可关闭。横向搜索最远 520 像素，纵向最多 220 像素。无空位时淡显。
+- 新增 24 个模拟断言，覆盖受保护标题识别、不同进程和空标题放映、退出恢复、版式文本、右上角会名。用 1920×1080 画布、水平 89%、垂直 0%、128 和 192 像素两种实际窗口宽度，生成黑白笔画和计时器叠加样本，验证 18%、40%、100% 不透明度时宽标题避让和空白页不误移。测试采用合成像素，未运行真实 Windows 取屏。
+- tests/TalkTimer-Check.pptx 为独立的四页测试文件，可通过 python-pptx 1.0 和 tests/make_demo.py 重建。已校验压缩包并回读确认四页的会名分别位于无、当前页、版式、无。Windows 上请分别验证正常视图与实际受保护视图，不要为测试放宽安全设置；切换 F5、Esc、Shift+F5，检查倒计时、托盘识别状态和悬浮位置。另关闭本地检测核对 Office 可读时的版式识别。上述实机操作待验证。
+
+## 自动触发和避让基础机制
 
 - src/Windows.cs 约每 400 至 600 ms 独立枚举可见窗口，核对 POWERPNT 进程、PPTFrameClass、screenClass 或 PPTSlideShowWindowClass。Office 连接超过 1.5 秒未更新时也可按窗口工作。src/Detection.cs 在 Office 连接后将临时标识关联到文稿路径，保留正在进行的会话。仅窗口识别依赖标题和句柄，无法保证同名文件、跨进程重启或特殊窗口化放映的识别。旧版未连接时完全依赖 COM，无法从截图单独确定现场失败的具体原因。
-- src/Placement.cs 将当前页 TextRange 边界按比例映射到放映客户区，考虑黑边和负坐标，添加 6 像素间距，在原点附近进行有限网格搜索。布局按页面和客户区缓存，约 12 秒后重读。超出 200 个对象或采样预算约 850 ms 时退回常规淡显，个别不支持的对象可能跳过。无 OCR，母版和特殊动画不保证避让。
+- src/Placement.cs 将当前页 TextRange 边界按比例映射到放映客户区，考虑黑边和负坐标，添加 6 像素间距，在原点附近进行有限网格搜索。布局按页面和客户区缓存，约 12 秒后重读。单层超出 200 个对象或页面采样预算约 850 ms 时保留已得到的坐标，个别不支持的对象可能跳过。无 OCR，母版和特殊动画不保证避让。
 - Windows 10/11 与 Office 2019 及以上回归重点：在退出旧进程后运行 EnableAutoStart.cmd，注销登录后打开本地 PPT，不点击计时器，确认待命和 F5 启动。再试先开 PPT 后启动程序。观察右键菜单识别来源。把窗口放到右上角，用标题占右上角、空白、密集文字三页循环放映，核对移位、回位和淡显，切到第二份 PPT 重复测试。上述实机步骤待验证。
 
 ## 已验证
 
-Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。1.1 版在 Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
+Debian 13、Mono 6.12，交叉编译 Windows AnyCPU GUI 程序。程序集引用仅 mscorlib、System、System.Core、System.Xml、System.Drawing、System.Windows.Forms。1.2 版在 Mono 虚拟 X 显示下单独创建、显示并关闭设置窗和悬浮窗，切换三个设置页通过。此项未调用 Windows 原生显示逻辑。
 
-tests/Tests.cs 共 64 项断言通过，新增模拟窗口标题、Office 延迟绑定、中断、切换报告、文本边界、遮挡淡显和屏幕坐标等测试。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
+tests/Tests.cs 共 88 项断言通过，新增模拟窗口标题、Office 延迟绑定、中断、切换报告、文本边界、遮挡淡显和屏幕坐标等测试。使用模拟放映快照，覆盖待命、开始、连续翻页等价采样、切换前台、两种退出模式、手动暂停、同名不同路径、多放映、120 秒边界、超限选择、不限时、结束锁定、重置、手动提前开始、关闭自动识别、屏幕选择及断开、提醒边界、超时、单次提示标志、重启和损坏文件回退。
 
 - 600 秒演讲在第 180 秒退出、190 秒重进，连续模式剩 410 秒，暂停模式剩 420 秒。
-- 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 887 ms，强制回收后托管堆增量约 71 KB。阻塞约 3.1 秒后对比 UTC 差 1 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。
+- 模拟 24 小时每秒 10 次刷新、每 600 ms 输入一次快照，期末误差 0 ms，仅一个会话。一次运行耗时 1200 ms，强制回收后托管堆增量约 3.5 KB。阻塞约 3.1 秒后对比 UTC 差 2 ms。结果随机器波动，仅代表模型测试，不代表真实整机负载或 24 小时实测。
 
 ## Windows 与 Office 待验收
 

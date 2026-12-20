@@ -91,8 +91,99 @@ class Tests
         Check(narrow.Text[0].Left==-1686 && narrow.Text[0].Right==-234,"4:3 pillarbox");
         Check(narrow.Place(new Rectangle(-1920,0,200,100),area,Avoidance.Move,out fade).Left==-1920 && !fade,"empty margin stays clear");
     }
+    static void ProtectedCases()
+    {
+        var screen=new Rectangle(0,0,1920,1080);
+        Check(!Windows.Full(new Rectangle(0,30,1920,1010),screen) &&
+              !Windows.IsShow("pptframeclass","Talk.pptx [受保护的视图] - PowerPoint",false,true),"protected editor stays idle");
+        Check(Windows.Full(screen,screen) && Windows.IsShow("unknown","",true,true),"protected full screen host");
+        Check(!Windows.IsShow("unknown","",true,false) &&
+              !Windows.IsShow("pptframeclass","PowerPoint 演讲者视图",true,true),"exclude other windows and speaker");
+        var b=new Book();
+        var d=new Detection();
+        var edit=new WindowInfo { Pid=12,Handle=42,Front=true,Title="Talk.pptx [受保护的视图] - PowerPoint" };
+        var show=new WindowInfo { Pid=17,Handle=99,Front=true,Title="",Device="projector",Show=true,ProtectedHost=true };
+        var s=d.Merge(b,new[]{edit},null);
+        b.Observe(100,s.Editor,s.Shows,s.Preferred);
+        var key=b.Focus;
+        Check(WindowInfo.Matches(A,edit.Title) && WindowInfo.Matches(A,"Talk.pptx [Protected View] - PowerPoint") &&
+            key!="" && b.Current==null,"bilingual protected title and standby");
+        edit.Front=false;
+        s=d.Merge(b,new[]{edit,show},new Snapshot());
+        b.Observe(200,s.Editor,s.Shows,s.Preferred);
+        var talk=b.Current;
+        Check(b.Focus==key && talk.InShow && s.Handles[key]==show.Handle && s.Devices[key]=="projector","protected blank cross-process show");
+        s=d.Merge(b,new[]{edit},null);
+        b.Observe(2200,s.Editor,s.Shows,s.Preferred);
+        Check(!talk.InShow && b.Current==talk,"protected Esc");
+        show.Handle++;
+        s=d.Merge(b,new[]{show},null);
+        b.Observe(3200,s.Editor,s.Shows,s.Preferred);
+        Check(b.Current==talk && talk.InShow && talk.Remaining(3200)==597000,"protected reentry without visible editor");
+        var com=new Snapshot();
+        com.Shows.Add(A);
+        s=d.Merge(b,new[]{edit,show},com);
+        b.Observe(4200,s.Editor,s.Shows,s.Preferred);
+        Check(b.Current==talk && b.Focus==A && talk.Remaining(4200)==596000,"enable editing without reset");
+    }
+
+    class Shapes
+    {
+        public int Count { get { return 2; } }
+        public object this[int index]
+        {
+            get {
+                if (index==1) return new { Visible=-1, Type=14 };
+                return new { Visible=-1,Type=17,HasTextFrame=-1,Rotation=0,
+                    TextFrame=new { HasText=-1,TextRange=new { BoundLeft=690,BoundTop=21,BoundWidth=257,BoundHeight=17 } } };
+            }
+        }
+    }
+
+    static void HeaderCases()
+    {
+        Rectangle area=new Rectangle(0,0,1920,1080);
+        var header=new Rectangle(1380,42,514,34);
+        var map=new SlideMap(area,960,540);
+        using (var probe=new Probe()) probe.ReadLayer(map,new {Shapes=new Shapes()},true,-1);
+        Check(map.Text.Count==1 && map.Text[0].Contains(header),"inherited header with master prompt ignored");
+        foreach (int width in new[]{128,192})
+        {
+            var home=new Rectangle((int)((area.Width-width)*.89),0,width,(int)(width*.46));
+            bool fade;
+            var moved=map.Place(home,area,Avoidance.Move,out fade);
+            Check(home.IntersectsWith(header) && !moved.IntersectsWith(header) && !fade,"master header at 89%, width "+width);
+            var roi=new Rectangle(1040,0,880,320);
+            foreach (double alpha in new[]{.18,.40,1.0})
+            {
+                foreach (bool letters in new[]{true,false})
+                {
+                    // Simulate high-contrast strokes in the supplied header geometry and white timer digits.
+                    int[] rgb=new int[roi.Width*roi.Height];
+                    for (int i=0;i<rgb.Length;i++)
+                    {
+                        int x=i%roi.Width+roi.X,y=i/roi.Width;
+                        int l=letters && header.Contains(x,y) && (x%10<3 || x%27<2) ? 0 : 255;
+                        if (home.Contains(x,y)) l=(int)(l*(1-alpha)+alpha*(x%19<5 && y>15 && y<home.Bottom-14 ? 255 : 24));
+                        rgb[i]=l*65793;
+                    }
+                    var edges=LocalEdges.Analyze(rgb,roi,home,alpha);
+                    moved=edges.Place(home,area,Avoidance.Move,out fade);
+                    if (letters) Check(!moved.IntersectsWith(header) && !fade,"rendered header avoids at "+width+" alpha "+alpha);
+                    else Check(moved==home && !fade,"no self avoidance "+width+" alpha "+alpha);
+                }
+            }
+        }
+        map.Add(0,76,960,160);
+        bool dim;
+        var anchor=new Rectangle(1537,0,192,88);
+        var left=map.Place(anchor,area,Avoidance.Move,out dim);
+        Check(left.Right<header.Left && left.Top==0 && !dim,"wide horizontal fallback when below occupied");
+    }
     static void Main()
     {
+        ProtectedCases();
+        HeaderCases();
         NewCases();
         foreach (bool pause in new[] { false, true })
         {

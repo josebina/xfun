@@ -27,10 +27,16 @@ namespace TalkTimer
             r.Intersect(View);
             if (!r.IsEmpty) Text.Add(Rectangle.Inflate(r,6,6));
         }
-        bool Clear(Rectangle r)
+        internal bool Clear(Rectangle r)
         {
             foreach (var box in Text) if (r.IntersectsWith(box)) return false;
             return true;
+        }
+
+        internal static int Radius(Rectangle home, Rectangle area)
+        {
+            // A long header can require several timer widths of horizontal travel.
+            return Math.Min(520,Math.Max(home.Width,area.Width/4));
         }
 
         // Only look near the original anchor. Candidate order and tie-breaking are deterministic.
@@ -41,11 +47,12 @@ namespace TalkTimer
             if (mode==Avoidance.Move)
             {
                 int step=Math.Max(6,home.Height/8);
-                int radius=Math.Min(Math.Max(home.Width,2*home.Height),Math.Min(area.Width,area.Height)/3);
+                int radius=Radius(home,area);
                 int best=radius*radius+1;
                 int extent=radius/step*step;
                 var result=home;
-                for (int dy=-extent;dy<=extent;dy+=step)
+                int vertical=Math.Min(extent,220/step*step);
+                for (int dy=-vertical;dy<=vertical;dy+=step)
                 for (int dx=-extent;dx<=extent;dx+=step)
                 {
                     int x=Math.Max(area.Left,Math.Min(area.Right-home.Width,home.Left+dx));

@@ -96,6 +96,7 @@ namespace TalkTimer
             Number("常规不透明度（%）",o.Opacity,10,100,v=>o.Opacity=v);
             Choice("放映时避让文字",new[]{"就近移位，没空位则淡显","只降低不透明度","关闭"},(int)o.Avoid,i=>o.Avoid=(Avoidance)i);
             Number("遮挡时不透明度（%）",o.FadeOpacity,5,100,v=>o.FadeOpacity=v);
+            Check("本地检测放映画面边缘",o.LocalScan,v=>o.LocalScan=v);
             Tab("提醒");
             Number("间隔（分钟，0 关闭）",o.Interval/60,0,120,v=>o.Interval=v*60);
             Number("高亮持续（秒）",o.Pulse,0,59,v=>o.Pulse=v);

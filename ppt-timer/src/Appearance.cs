@@ -48,6 +48,58 @@ namespace TalkTimer
         }
     }
 
+    // The timer keeps ticking. Only its presentation changes, with a single
+    // switch of coordinates while the whole window is transparent.
+    internal sealed class MoveTransition
+    {
+        const int OutMs=320, InMs=420;
+        long start,showAt;
+        bool checkedGap;
+        Rectangle origin;
+        Appearance previous;
+        int previousClassic;
+        public bool Active { get; private set; }
+        public bool Animating(long now)
+        {
+            return Active && (now<start+OutMs || now>=showAt);
+        }
+        public void Cancel() { Active=false; }
+        public bool CheckGap(long now)
+        {
+            if (!Active || checkedGap || now<showAt-300 || now>=showAt) return false;
+            checkedGap=true;
+            return true;
+        }
+        public void Begin(long now,int seconds,Rectangle from,Appearance style,int classic)
+        {
+            Active=seconds>0;
+            checkedGap=false;
+            start=now;
+            showAt=now+OutMs+Math.Min(2,seconds)*1000;
+            origin=from;
+            previous=style;
+            previousClassic=classic;
+        }
+        static byte Ease(double t)
+        {
+            return (byte)Math.Round(255*t*t*(3-2*t));
+        }
+        public byte Frame(long now,bool interrupt,ref Rectangle target,ref Appearance style,ref int classic)
+        {
+            if (interrupt || now>=showAt+InMs) Active=false;
+            if (!Active) return 255;
+            if (now<start+OutMs)
+            {
+                target=origin;
+                style=previous;
+                classic=previousClassic;
+                return Ease(1-Math.Max(0,now-start)/(double)OutMs);
+            }
+            if (now<=showAt) return 0;
+            return Ease((now-showAt)/(double)InMs);
+        }
+    }
+
     internal struct Appearance
     {
         public readonly int Panel,Digits;

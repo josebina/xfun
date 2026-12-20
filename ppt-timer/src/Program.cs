@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.2.0")]
 [assembly: System.Reflection.AssemblyProduct("演讲计时器")]
 [assembly: System.Reflection.AssemblyDescription("PowerPoint 演讲计时器")]
 
@@ -250,8 +250,6 @@ namespace TalkTimer
                 primary.DeviceName,showDevice,state.Shows.Count>0);
             bool privacy=outputs.Length==0;
             bool visible=(active || standby) && !Opt.Hidden && !privacy;
-            int interval=visible ? 100 : 300;
-            if (timer.Interval!=interval) timer.Interval=interval;
             string tip="演讲计时器 · "+(writeError ? "保存失败" : privacy ? "未确认独立演讲屏，已隐藏" :
                 auto && busy ? "等待 PowerPoint 响应" : Opt.Hidden ? "已隐藏" : active ? "本轮计时" :
                 auto ? "自动识别" : "手动模式");
@@ -265,7 +263,7 @@ namespace TalkTimer
             state.Handles.TryGetValue(book.Focus,out slide);
             string status=!auto ? "自动识别已关闭" : state.Source+
                 (state.Source=="窗口识别" ? Probe.Error : "")+
-                (onSlide ? views.Any(v=>v.Visible && v.Locked) ? " · 本页已固定" :
+                (onSlide ? views.Any(v=>v.Visible && v.Locked) ? " · 已选定位置" :
                 views.Any(v=>v.Visible && v.Scanning) ? " · 局部画面检测" :
                 map==null ? " · 等待布局" : " · 避让区域 "+map.Text.Count : "");
             if (onSlide && !marker.Known) status+=" · 未读到页码";
@@ -286,6 +284,8 @@ namespace TalkTimer
                 v.Display(screen.WorkingArea,Opt,face,label,protect,map,new IntPtr(slide),t,marker,now,!editing && !menu.Visible);
                 if (raise && !editing && !menu.Visible) v.Raise();
             }
+            int interval=!visible ? 300 : views.Any(v=>v.Animating(now)) ? 32 : 100;
+            if (timer.Interval!=interval) timer.Interval=interval;
         }
 
         protected override void ExitThreadCore()

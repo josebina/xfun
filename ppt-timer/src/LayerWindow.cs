@@ -29,7 +29,7 @@ namespace TalkTimer
         [DllImport("user32.dll",SetLastError=true)] static extern bool UpdateLayeredWindow(IntPtr hwnd,IntPtr dst,
             ref Point position,ref Size size,IntPtr src,ref Point origin,uint key,ref Blend blend,uint flags);
 
-        public static bool Draw(IntPtr hwnd,Rectangle bounds,int[] frame)
+        public static bool Draw(IntPtr hwnd,Rectangle bounds,int[] frame,byte opacity)
         {
             Size size=bounds.Size;
             if (frame.Length!=size.Width*size.Height) return false;
@@ -47,7 +47,7 @@ namespace TalkTimer
                 old=SelectObject(dc,dib);
                 if (old==IntPtr.Zero) return false;
                 Point position=bounds.Location, origin=Point.Empty;
-                var blend=new Blend { alpha=255,format=1 };
+                var blend=new Blend { alpha=opacity,format=1 };
                 return UpdateLayeredWindow(hwnd,IntPtr.Zero,ref position,ref size,dc,ref origin,0,ref blend,2);
             }
             finally

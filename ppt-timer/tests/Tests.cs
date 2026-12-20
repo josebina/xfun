@@ -420,13 +420,141 @@ class Tests
         {
             object slide;
             var known=probe.ReadPage(new {View=new { Slide=new { SlideID=9 }, CurrentShowPosition=8 }},out slide);
-            Check(known.Id==9 && known.Position==0 && slide!=null,"extract slide ID independently of geometry");
+            Check(known.Id==9 && known.Position==8 && slide!=null,"extract slide ID independently of geometry");
             var alt=probe.ReadPage(new {View=new { CurrentShowPosition=8 }},out slide);
             Check(alt.Position==8 && alt.Id==0 && slide==null,"protected position without a slide object");
         }
     }
+    static void CurrentAnchorCases()
+    {
+        var opt=new Options();
+        Check(!opt.ReturnHome && opt.MoveGapSeconds==1,"quiet move defaults");
+        var screen=new Rectangle(0,0,1920,1080);
+        var home=new Rectangle(1576,0,192,88);
+        var current=new Rectangle(1301,0,192,88);
+        var page=new SlideMarker {Id=101,Position=1};
+        var missing=new SlideMarker();
+        var blank=new SlideMap(screen,1920,1080);
+        var hit=new SlideMap(screen,1920,1080);
+        hit.Add(1370,44,518,33);
+        // Same geometry with a bitmap header and simulated per-pixel timer.
+        var roi=new Rectangle(810,0,1110,320);
+        var pixels=new int[roi.Width*roi.Height];
+        var mask=new int[current.Width*current.Height];
+        for (int i=0;i<mask.Length;i++)
+            if (i%current.Width%22<6 && i/current.Width>=25 && i/current.Width<65) mask[i]=0xffffff;
+        var overlay=new Appearance(15,45).Compose(mask,current.Width,current.Height,Color.White);
+        for (int i=0;i<pixels.Length;i++)
+        {
+            int x=roi.Left+i%roi.Width, y=i/roi.Width;
+            int bg=x>=1370 && x<1888 && y>=44 && y<77 && x%13<4 ? 0 : 255;
+            if (!current.Contains(x,y)) pixels[i]=bg*65793;
+            else
+            {
+                int fg=overlay[y*current.Width+x-current.Left];
+                pixels[i]=(fg&0xffffff)+(int)(bg*(255-((uint)fg>>24))/255)*65793;
+            }
+        }
+        var image=LocalEdges.Analyze(pixels,roi,current,1,overlay,true);
+        bool partial;
+        var location=image.Place(current,screen,Avoidance.Move,out partial);
+        Check(!partial && !image.Clear(current) && hit.Clear(location) && image.Clear(location),
+            "bitmap-only right-hand title behind layered timer");
+        var h=new PlacementHistory();
+        h.Start(current,page,false);
+        for (int i=0;i<2;i++) h.Update(home,screen,hit,Avoidance.Move,true,false);
+        var landing=h.Current;
+        Check(landing!=current && hit.Clear(landing) && screen.Contains(landing),
+            "1920x1080 conference header clears at "+landing);
+        Check(!h.WantsScan(page,1000) && !h.WantsScan(missing,1300) && !h.WantsScan(missing,3500),
+            "short COM interruption cannot move a known slide");
+        Check(!h.WantsScan(page,3600) && !h.WantsScan(missing,3900) && !h.WantsScan(missing,6100),
+            "page ID recovery resets timeout");
+        Check(h.Observe(new SlideMarker{Position=2}),"fall back to show position after losing slide ID");
+        for(int i=0;i<20;i++) h.Update(home,screen,blank,Avoidance.Move,true,false);
+        Check(h.Current==landing,"next blank page stays at new anchor");
+        var obstruction=new SlideMap(screen,1920,1080);
+        obstruction.Text.Add(new Rectangle(landing.Left,landing.Top,26,25));
+        for(int i=0;i<2;i++) h.Update(home,screen,obstruction,Avoidance.Move,true,false);
+        Check(h.Current!=home && h.Current!=landing && obstruction.Clear(h.Current) &&
+            Math.Abs(h.Current.Left-landing.Left)<60,"new obstruction searches from landing, not saved home");
+        var late=new SlideMap(screen,1920,1080);
+        late.Text.Add(h.Current);
+        h.VerifyLanding(screen,late,null);
+        Check(h.Locked && late.Clear(h.Current),"delayed header rechecked invisibly");
+        h.Start(current,missing,false);
+        h.WantsScan(missing,0);
+        for(int i=0;i<2;i++) h.Update(home,screen,hit,Avoidance.Move,true,false);
+        Check(h.Locked && h.Current==landing && h.WantsScan(missing,3000),"no ID continues local sampling");
+        for(int i=0;i<30;i++) h.Review(screen,i%3==0 ? blank : obstruction,Avoidance.Move,null);
+        Check(h.Current==landing,"intermittent video does not relocate");
+        h.Review(screen,null,Avoidance.Move,null);
+        for(int i=0;i<2;i++) h.Review(screen,obstruction,Avoidance.Move,null);
+        Check(h.Current==landing,"wait for three matching clear destinations");
+        h.Review(screen,obstruction,Avoidance.Move,null);
+        Check(h.Current!=landing && obstruction.Clear(h.Current),"persistent new collision without page ID");
+        var dense=new SlideMap(screen,1920,1080);
+        dense.Text.Add(screen);
+        for(int i=0;i<3;i++) h.Review(screen,dense,Avoidance.Move,null);
+        var still=h.Current;
+        Check(h.Fade && h.Locked,"no safe space dims in place");
+        for(int i=0;i<3;i++) h.Review(screen,blank,Avoidance.Move,null);
+        Check(h.Current==still && !h.Fade && !h.Locked,"stable clear samples remove dimming");
+        h.Start(current,missing,true);
+        h.WantsScan(missing,0);
+        Check(!h.WantsScan(missing,30000),"manual placement remains pinned without page ID");
+        h.Start(current,page,false);
+        for(int i=0;i<2;i++) h.Update(home,screen,dense,Avoidance.Move,true,false);
+        Check(h.Fade && h.WantsScan(page,0),"no-space decision still allows first move");
+        for(int i=0;i<3;i++) h.Review(screen,hit,Avoidance.Move,null);
+        Check(h.Current==landing && !h.WantsScan(page,3500),"a clear alternative appears later on same slide");
+    }
+
+    static void TransitionCases()
+    {
+        var old=new Rectangle(100,0,192,88);
+        var dest=new Rectangle(100,100,192,88);
+        var before=new Appearance(15,45);
+        var after=new Appearance(30,55);
+        var move=new MoveTransition();
+        foreach(int gap in new[]{1,2})
+        {
+            move.Begin(100,gap,old,before,18);
+            int show=320+gap*1000;
+            bool stable=true;
+            int checks=0;
+            byte prev=255;
+            for(int ms=0;ms<=show+520;ms+=10)
+            {
+                var target=dest;
+                var style=after;
+                int classic=40;
+                byte alpha=move.Frame(100+ms,false,ref target,ref style,ref classic);
+                if (move.CheckGap(100+ms)) checks++;
+                if(ms<320) stable &= target==old && style.Equals(before) && classic==18 && alpha<=prev;
+                else stable &= target==dest && style.Equals(after) && classic==40 &&
+                    (ms<=show ? alpha==0 : alpha>=prev);
+                prev=alpha;
+            }
+            Check(stable && prev==255 && !move.Active && checks==1,
+                "monotone fade, zero alpha during "+gap+"s gap, one recheck");
+        }
+        foreach(var gap in new[]{0,1})
+        {
+            move.Begin(0,gap,old,before,18);
+            var target=dest;
+            var style=after;
+            int classic=40;
+            byte alpha=move.Frame(600,gap==1,ref target,ref style,ref classic);
+            Check(!move.Active && alpha==255 && target==dest && style.Equals(after),
+                gap==0 ? "direct move option" : "warning interrupts invisible interval");
+        }
+    }
+
     static void Main()
     {
+        CurrentAnchorCases();
+        TransitionCases();
         StablePageCases();
         QuietCases();
         BannerCases();
@@ -509,15 +637,20 @@ class Tests
         Check(!x.Current.Alert(600999) && x.Current.Alert(601000) && !x.Current.Alert(602000),"single alert");
         x.Begin(A,5000,true);
         x.Settings.Opacity=66;
+        x.Settings.ReturnHome=true;
+        x.Settings.MoveGapSeconds=2;
         string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
         var storage=new Storage(path);
         storage.Write(x,15000);
         storage.Write(x,16000);
+        var saved=storage.Read();
+        Check(saved.Settings.ReturnHome && saved.Settings.MoveGapSeconds==2,"custom move settings persist");
         string profile=Path.Combine(path,"timer.xml");
-        File.WriteAllText(profile,File.ReadAllText(profile).Replace("<ReturnHome>true</ReturnHome>",
-            "<SoftArrival>true</SoftArrival><ReturnHome>false</ReturnHome>"));
+        File.WriteAllText(profile,File.ReadAllText(profile).Replace("<MoveGapSeconds>2</MoveGapSeconds>","")
+            .Replace("<ReturnToStart>true</ReturnToStart>",
+            "<SoftArrival>true</SoftArrival><ReturnHome>true</ReturnHome>"));
         Book restored=storage.Read();
-        Check(!restored.Settings.ReturnHome && restored.SavedAt==16000 && restored.Current.Key==A,
+        Check(!restored.Settings.ReturnHome && restored.Settings.MoveGapSeconds==1 && restored.SavedAt==16000 && restored.Current.Key==A,
             "1.3.0 profile ignores obsolete animation but retains preferences and session");
         restored.Recover(25000,Show);
         Check(restored.Current.Remaining(25000)==580000 && restored.Settings.Opacity==66,"restart during show");

@@ -16,7 +16,10 @@ namespace TalkTimer
         public Target Target;
         public Avoidance Avoid = Avoidance.Move;
         public int FadeOpacity = 18;
-        public bool SplitAlpha=true, ReturnHome=true;
+        public bool SplitAlpha=true;
+        // Older versions wrote ReturnHome=true even if the user never opted in.
+        [XmlElement("ReturnToStart")] public bool ReturnHome;
+        public int MoveGapSeconds=1;
         public int Panel=30, Ink=55, MinPanel=5, MinInk=25;
         public bool LayerDefaultsSet;
         public void UpgradeDisplay()

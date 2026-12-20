@@ -25,9 +25,9 @@ def text(s,content,x,y,w,h,size,color,bold=False,right=False):
 
 pages=[
     ("深色背景","观察右上角，数字应清晰，底板应更淡。"),
-    ("遮挡确认与移位","标题出现后，计时器应先变淡，再换到空白处。"),
+    ("遮挡确认与移位","观察旧位置淡出，空白 1 秒后在新位置淡入。"),
     ("密集内容","当附近没有完整空位时，观察计时器能否减少覆盖。"),
-    ("空白恢复","默认会在原位置持续空白后回位。关闭自动回位可减少移动。")
+    ("保持落点","上一页的落点仍然安全，计时器应留在原处。")
 ]
 for i,(title,note) in enumerate(pages):
     slide=p.slides.add_slide(p.slide_layouts[6])
@@ -36,7 +36,7 @@ for i,(title,note) in enumerate(pages):
     ink="FFFFFF" if i==0 else "132C41"
     accent="83EACE" if i==0 else "007260"
     if i==1:
-        text(slide,"年度研究成果交流会  ·  专题汇报",420,10,440,40,24,ink,True,True)
+        text(slide,"2026 年度研究成果交流会  ·  专题汇报",555,19,389,23,17,ink,True,True)
     if i==2:
         for row in range(9):
             for col in range(6):

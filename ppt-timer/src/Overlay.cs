@@ -31,6 +31,10 @@ namespace TalkTimer
         bool layered=true;
         public bool UsingLayers { get { return layered; } }
         Appearance lastStyle;
+        int lastClassic;
+        byte lastAlpha=255;
+        readonly MoveTransition transition=new MoveTransition();
+        public bool Animating(long now) { return Visible && transition.Animating(now); }
         Point? ignoredPointer;
         Point dragStart;
         bool pin;
@@ -84,6 +88,7 @@ namespace TalkTimer
 
         public void Recheck()
         {
+            transition.Cancel();
             placement.Rearm();
             nextScan=0;
             Scanning=false;
@@ -106,6 +111,7 @@ namespace TalkTimer
             if (reset)
             {
                 lastHome=home; lastArea=area; lastMode=mode; lastTalk=talk;
+                transition.Cancel();
                 placement.Start(home,marker,pin);
                 pin=false;
                 nextScan=0;
@@ -116,16 +122,22 @@ namespace TalkTimer
                 nextScan=0;
                 Scanning=false;
             }
-            if (protect && !placement.Locked && idle && !dragging && !hover && now>=nextScan)
+            bool interrupt=!Visible || !idle || dragging || hover || label!="" ||
+                face.Tone!=Tone.Normal || face.Pulse || o.MoveGapSeconds<=0;
+            bool verify=!interrupt && placement.Locked && lastAlpha==0 && transition.CheckGap(now);
+            bool scan=placement.WantsScan(marker,now) && !transition.Active && now>=nextScan;
+            if (protect && (scan || verify) && idle && !dragging && !hover)
             {
-                nextScan=now+600;
+                if (!verify) nextScan=now+(placement.Locked ? 900 : 600);
+                Rectangle before=placement.Current;
+                Rectangle anchor=o.ReturnHome && !placement.Locked ? home : before;
                 SlideMap visual=null;
                 if (o.LocalScan && slide!=IntPtr.Zero)
                 {
                     try
                     {
-                        visual=LocalEdges.Read(slide,Handle,area,home,Visible ? Bounds : Rectangle.Empty,Opacity,
-                            Visible && paintedSize==ClientSize ? paintedFrame : null,layered);
+                        visual=LocalEdges.Read(slide,Handle,area,anchor,Visible && !verify ? Bounds : Rectangle.Empty,Opacity,
+                            Visible && !verify && paintedSize==ClientSize ? paintedFrame : null,layered);
                     }
                     catch (System.ComponentModel.Win32Exception) { }
                     catch (ExternalException) { }
@@ -139,28 +151,38 @@ namespace TalkTimer
                     if (map!=null) combined.Text.AddRange(map.Text);
                     combined.Text.AddRange(visual.Text);
                 }
-                var before=placement.Current;
-                placement.Update(home,area,combined,mode,true,o.ReturnHome,visual==null ? null : visual.Background);
-                if (before!=placement.Current) ignoredPointer=Cursor.Position;
+                var stats=visual==null ? null : visual.Background;
+                if (verify) placement.VerifyLanding(area,combined,stats);
+                else if (placement.Locked) placement.Review(area,combined,mode,stats);
+                else placement.Update(home,area,combined,mode,true,o.ReturnHome,stats);
+                if (before!=placement.Current)
+                {
+                    ignoredPointer=Cursor.Position;
+                    if (!interrupt && !verify) transition.Begin(now,o.MoveGapSeconds,before,lastStyle,lastClassic);
+                    nextScan=now+3000;
+                }
             }
             Rectangle target=dragging ? Bounds : placement.Current;
             int size=(int)(o.Font*scale);
-            bool repaint=dirty || !Visible || Bounds!=target || digits!=face.Digits ||
-                caption!=label || tone!=face.Tone || fontSize!=size;
-            digits=face.Digits; caption=label; tone=face.Tone; fontSize=size;
-            dirty=false;
             bool interactive=hover || dragging;
             int classic=interactive ? 100 : SlideMap.Alpha(face,o,placement.Fade && label=="");
             var style=o.SplitAlpha ? Appearance.Select(o,face,placement.Background,placement.Overlap,interactive,label!="")
                 : new Appearance(classic,classic);
+            byte alpha=transition.Frame(now,interrupt,ref target,ref style,ref classic);
+            bool repaint=dirty || !Visible || Bounds!=target || digits!=face.Digits ||
+                caption!=label || tone!=face.Tone || fontSize!=size;
+            digits=face.Digits; caption=label; tone=face.Tone; fontSize=size;
+            dirty=false;
+            lastClassic=classic;
             if (layered)
             {
-                if (repaint || !style.Equals(lastStyle))
+                if (repaint || !style.Equals(lastStyle) || alpha!=lastAlpha)
                 {
                     if (Size!=target.Size) Size=target.Size;
-                    if (DrawLayer(target,style))
+                    if (DrawLayer(target,style,alpha))
                     {
                         lastStyle=style;
+                        lastAlpha=alpha;
                         if (!Visible) Show();
                         return;
                     }
@@ -174,13 +196,15 @@ namespace TalkTimer
                 }
                 else return;
             }
+            // Apply zero opacity before moving the legacy window as well.
+            lastAlpha=alpha;
+            Opacity=classic*alpha/25500.0;
             if (Bounds!=target) Bounds=target;
             if (repaint) Invalidate();
-            Opacity=classic/100.0;
             if (!Visible) Show();
         }
 
-        bool DrawLayer(Rectangle target,Appearance style)
+        bool DrawLayer(Rectangle target,Appearance style,byte alpha)
         {
             using (var mask=new Bitmap(target.Width,target.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
             {
@@ -190,7 +214,7 @@ namespace TalkTimer
                     PaintFace(g,Color.White);
                 }
                 var frame=style.Compose(LocalEdges.Pixels(mask),mask.Width,mask.Height,InkColor());
-                if (!LayerWindow.Draw(Handle,target,frame)) return false;
+                if (!LayerWindow.Draw(Handle,target,frame,alpha)) return false;
                 paintedFrame=frame;
                 paintedSize=mask.Size;
                 return true;

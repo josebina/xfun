@@ -81,8 +81,12 @@ namespace TalkTimer
         {
             if (!next.Known) return false;
             bool changed=Id>0 && next.Id>0 ? Id!=next.Id :
-                Position>0 && next.Position>0 && Id==0 && Position!=next.Position;
-            if (Id>0 && next.Id==0) return false;
+                Position>0 && next.Position>0 && Position!=next.Position;
+            if (!changed && Id>0 && next.Id==0)
+            {
+                Position=next.Position;
+                return false;
+            }
             this=next;
             return changed;
         }
@@ -91,7 +95,10 @@ namespace TalkTimer
     internal sealed class PlacementHistory
     {
         int clearSamples,blockedSamples;
-        bool sampled;
+        bool sampled, pinned, moved;
+        long missingSince=-1;
+        int confirmations;
+        Rectangle proposed;
         SlideMarker page;
         public bool Locked { get; private set; }
         public Rectangle Current { get; private set; }
@@ -102,7 +109,9 @@ namespace TalkTimer
         // Re-arm in place. Do not bounce through home before selecting a destination.
         public void Rearm()
         {
-            Locked=sampled=false;
+            Locked=sampled=pinned=moved=false;
+            confirmations=0;
+            missingSince=-1;
             blockedSamples=clearSamples=0;
         }
         public bool Observe(SlideMarker marker)
@@ -118,16 +127,68 @@ namespace TalkTimer
             Current=home;
             Background=BackgroundKind.Normal;
             Overlap=0;
-            Locked=manual;
+            Locked=pinned=manual;
         }
 
         void Commit(Rectangle target,double overlap,BackgroundStats stats,bool locked)
         {
+            moved=target!=Current;
             Current=target;
             Overlap=overlap;
             Background=stats==null ? BackgroundKind.Normal : stats.At(target,BackgroundKind.Normal);
             sampled=true;
             Locked=locked;
+        }
+
+        // A protected show may have a single HWND but no slide IDs for the whole talk.
+        // Wait out short COM outages. A manually pinned position always takes priority.
+        public bool WantsScan(SlideMarker marker,long now)
+        {
+            if (marker.Known) missingSince=-1;
+            else if (missingSince<0) missingSince=now;
+            if (!Locked) return true;
+            if (pinned) return false;
+            if (!moved && Fade) return true;
+            if (missingSince>=0 && now-missingSince>=2400) return true;
+            confirmations=0;
+            return false;
+        }
+
+        // Only a persistent collision with a verified empty alternative can move
+        // a locked timer. A change of background or a better partial fit cannot.
+        public void Review(Rectangle area,SlideMap map,Avoidance mode,BackgroundStats stats)
+        {
+            if (!Locked || pinned || mode==Avoidance.Off) return;
+            if (map==null) { confirmations=0; return; }
+            Rectangle candidate=Current;
+            bool blocked=!map.Clear(Current);
+            if (blocked && mode==Avoidance.Move)
+            {
+                bool partial;
+                Rectangle next=map.Place(Current,area,mode,out partial);
+                if (!partial) candidate=next;
+            }
+            if (candidate==Current && blocked==Fade) { confirmations=0; return; }
+            if (candidate!=proposed) { proposed=candidate; confirmations=0; }
+            if (++confirmations<3) return;
+            confirmations=0;
+            double overlap=candidate==Current && blocked ? map.Coverage(Current,Current,area) : 0;
+            Commit(candidate,overlap,stats,candidate!=Current || blocked);
+        }
+
+        // One last unobstructed measurement during the invisible part of a move.
+        // Never expose the provisional target or start another fade.
+        public void VerifyLanding(Rectangle area,SlideMap map,BackgroundStats stats)
+        {
+            if (!Locked || pinned || map==null || map.Clear(Current)) return;
+            bool partial;
+            Rectangle next=map.Place(Current,area,Avoidance.Move,out partial);
+            if (!partial) Commit(next,0,stats,true);
+            else
+            {
+                Overlap=map.Coverage(Current,Current,area);
+                if (stats!=null) Background=stats.At(Current,Background);
+            }
         }
 
         public void Update(Rectangle home,Rectangle area,SlideMap map,Avoidance mode,
@@ -153,12 +214,13 @@ namespace TalkTimer
             }
             clearSamples=0;
             if (++blockedSamples<2) return;
-            double overlap=map.Coverage(Current,home,area);
+            Rectangle anchor=returnHome ? home : Current;
+            double overlap=map.Coverage(Current,anchor,area);
             if (mode==Avoidance.Move)
             {
                 bool partial;
-                Rectangle next=map.Place(home,area,mode,out partial);
-                double remaining=partial ? map.Coverage(next,home,area) : 0;
+                Rectangle next=map.Place(anchor,area,mode,out partial);
+                double remaining=partial ? map.Coverage(next,anchor,area) : 0;
                 if (next!=Current && (!partial || overlap-remaining>=.08))
                 {
                     Commit(next,remaining,stats,true);
@@ -219,7 +281,7 @@ namespace TalkTimer
             return grid.Fraction(r);
         }
 
-        // Only look near the original anchor. Candidate order and tie-breaking are deterministic.
+        // Search around the supplied anchor. Candidate order and tie-breaking are deterministic.
         public Rectangle Place(Rectangle home, Rectangle area, Avoidance mode, out bool fade)
         {
             fade=false;

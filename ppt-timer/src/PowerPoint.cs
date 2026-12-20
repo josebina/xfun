@@ -195,7 +195,7 @@ namespace TalkTimer
             object view=Try(win,"View");
             slide=view==null ? null : Try(view,"Slide");
             int id=slide==null ? 0 : Convert.ToInt32(Try(slide,"SlideID"));
-            int position=view==null || id>0 ? 0 : Convert.ToInt32(Try(view,"CurrentShowPosition"));
+            int position=view==null ? 0 : Convert.ToInt32(Try(view,"CurrentShowPosition"));
             return new SlideMarker { Id=id,Position=position };
         }
 
